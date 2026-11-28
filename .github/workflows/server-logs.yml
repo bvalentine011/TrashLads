@@ -1,0 +1,39 @@
+# Prints the server functions' recent warnings and errors, for troubleshooting.
+# Actions → Server logs → Run workflow.
+name: Server logs
+
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: How many minutes back to look
+        default: "60"
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  logs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sign in to Google Cloud (keyless, via GitHub's identity)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/28653610924/locations/global/workloadIdentityPools/github/providers/trashlads-repo
+          service_account: github-deployer@trash-lads-4391d.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Recent server messages
+        env:
+          MINUTES: ${{ inputs.minutes }}
+        run: |
+          gcloud logging read \
+            "resource.type=\"cloud_run_revision\" AND severity>=WARNING AND timestamp>=\"$(date -u -d "-${MINUTES:-60} min" +%Y-%m-%dT%H:%M:%SZ)\"" \
+            --project trash-lads-4391d --limit 80 --order asc \
+            --format='value(timestamp, resource.labels.service_name, severity, textPayload, jsonPayload.message, httpRequest.status, httpRequest.requestUrl)'
+          echo "---- requests ----"
+          gcloud logging read \
+            "resource.type=\"cloud_run_revision\" AND httpRequest.requestUrl:* AND timestamp>=\"$(date -u -d "-${MINUTES:-60} min" +%Y-%m-%dT%H:%M:%SZ)\"" \
+            --project trash-lads-4391d --limit 60 --order asc \
+            --format='value(timestamp, resource.labels.service_name, httpRequest.status, httpRequest.latency)'
