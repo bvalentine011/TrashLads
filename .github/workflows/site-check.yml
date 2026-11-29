@@ -1,0 +1,38 @@
+# Checks that the website answers on each address, and shows Firebase's view of the custom domain.
+# Actions → Site check → Run workflow.
+name: Site check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Try each address
+        run: |
+          for url in https://trashlads.com https://www.trashlads.com https://trash-lads-4391d.web.app; do
+            echo "== $url"
+            curl -sS -o /tmp/page.html -w "status %{http_code}, ip %{remote_ip}, tls %{ssl_verify_result}\n" --max-time 20 "$url" || echo "request failed"
+            grep -o "<title>[^<]*</title>" /tmp/page.html 2>/dev/null | head -1 || true
+            curl -sSv --max-time 20 -o /dev/null "$url" 2>&1 | grep -iE "subject:|issuer:|expire date|SSL certificate problem|no alternative" | head -4 || true
+          done
+          echo "== DNS"
+          getent ahosts trashlads.com | head -3 || true
+      - name: Sign in to Google Cloud (keyless, via GitHub's identity)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/28653610924/locations/global/workloadIdentityPools/github/providers/trashlads-repo
+          service_account: github-deployer@trash-lads-4391d.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Firebase's view of the custom domains
+        run: |
+          TOKEN=$(gcloud auth print-access-token)
+          curl -sS -H "Authorization: Bearer $TOKEN" -H "x-goog-user-project: trash-lads-4391d" \
+            "https://firebasehosting.googleapis.com/v1beta1/projects/trash-lads-4391d/sites/trash-lads-4391d/customDomains" \
+            | jq '.customDomains[]? | {name, hostState, ownershipState, cert: .cert.state, certType: .cert.type, issues: [.issues[]?.message], certIssues: [.cert.verification? // empty | tostring]}' || true
