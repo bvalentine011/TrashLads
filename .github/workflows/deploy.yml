@@ -97,5 +97,5 @@ jobs:
       - name: Show the addresses
         run: |
           echo "### Deployed" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Website: https://$PROJECT.web.app" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Website: https://trashlads.com (also https://$PROJECT.web.app)" >> "$GITHUB_STEP_SUMMARY"
           echo "- Stripe webhook URL: https://us-east1-$PROJECT.cloudfunctions.net/stripeWebhook" >> "$GITHUB_STEP_SUMMARY"

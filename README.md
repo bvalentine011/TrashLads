@@ -5,6 +5,8 @@ Valet trash pickup for apartment communities. Residents book a weeknight, pay, a
 - **Residents:** book, pay by card, Apple Pay or Google Pay, manage pickups, and report problems.
 - **The owner:** runs the night from a route sheet, reviews refunds, and answers support reports.
 
+**Live (Stripe test mode): https://trashlads.com**, also at https://trash-lads-4391d.web.app. The domain is registered at Namecheap and points to Firebase Hosting (A record `199.36.158.100` and TXT `hosting-site=trash-lads-4391d` on `@`).
+
 The web app is React + Vite. The backend is Firebase: Auth, Firestore and Cloud Functions. Payments go through Stripe, and are **test mode only** until the go-live checklist in [docs/PAYMENTS.md](docs/PAYMENTS.md) is done.
 
 ## Try it without any setup (demo mode)
