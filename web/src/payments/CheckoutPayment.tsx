@@ -108,6 +108,17 @@ function PaymentForm({
     setBusy(true);
     setError(null);
 
+    try {
+      await payInner();
+    } catch (err) {
+      // Stripe.js throws (rather than returning an error) on setup problems; show them instead of spinning.
+      setBusy(false);
+      setError((err as Error)?.message || "Payment couldn't be started. Try again.");
+    }
+  }
+
+  async function payInner() {
+    if (!stripe || !elements) return;
     // 1. Let Stripe validate the card form (or open the Apple Pay / Google Pay sheet).
     const submitted = await elements.submit();
     if (submitted.error) {
@@ -177,8 +188,7 @@ function PaymentForm({
           layout: "tabs",
           // "auto" shows Apple Pay or Google Pay only where the browser and device support them.
           wallets: { applePay: "auto", googlePay: "auto", link: "never" },
-          fields: { billingDetails: { name: "auto", email: "never", phone: "never" } },
-          defaultValues: { billingDetails: { name: draft.contact.name } },
+          defaultValues: { billingDetails: { name: draft.contact.name, email: draft.contact.email, phone: draft.contact.phone } },
         }}
       />
 

@@ -82,14 +82,19 @@ function AddCardForm({ onDone }: { onDone: () => void }) {
     e.preventDefault();
     if (!stripe || !elements) return;
     setBusy(true);
-    const { error: err } = await stripe.confirmSetup({
-      elements,
-      confirmParams: { return_url: `${window.location.origin}/account` },
-      redirect: "if_required",
-    });
-    setBusy(false);
-    if (err) setError(err.message ?? "The card couldn't be saved.");
-    else onDone();
+    try {
+      const { error: err } = await stripe.confirmSetup({
+        elements,
+        confirmParams: { return_url: `${window.location.origin}/account` },
+        redirect: "if_required",
+      });
+      if (err) setError(err.message ?? "The card couldn't be saved.");
+      else onDone();
+    } catch (e) {
+      setError((e as Error)?.message || "The card couldn't be saved.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
