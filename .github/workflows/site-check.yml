@@ -18,7 +18,7 @@ jobs:
         run: |
           for url in https://trashlads.com https://www.trashlads.com https://trash-lads-4391d.web.app; do
             echo "== $url"
-            curl -sS -o /tmp/page.html -w "status %{http_code}, ip %{remote_ip}, tls %{ssl_verify_result}\n" --max-time 20 "$url" || echo "request failed"
+            curl -sS -o /tmp/page.html -w "status %{http_code}, ip %{remote_ip}, tls %{ssl_verify_result}, redirects to: %{redirect_url}\n" --max-time 20 "$url" || echo "request failed"
             grep -o "<title>[^<]*</title>" /tmp/page.html 2>/dev/null | head -1 || true
             curl -sSv --max-time 20 -o /dev/null "$url" 2>&1 | grep -iE "subject:|issuer:|expire date|SSL certificate problem|no alternative" | head -4 || true
           done
