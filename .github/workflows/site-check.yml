@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Try each address
         run: |
-          for url in https://trashlads.com https://www.trashlads.com https://trash-lads-4391d.web.app; do
+          for url in https://trashlads.com https://www.trashlads.com https://trash-lads-4391d.web.app http://trashlads.com http://www.trashlads.com; do
             echo "== $url"
             curl -sS -o /tmp/page.html -w "status %{http_code}, ip %{remote_ip}, tls %{ssl_verify_result}, redirects to: %{redirect_url}\n" --max-time 20 "$url" || echo "request failed"
             grep -o "<title>[^<]*</title>" /tmp/page.html 2>/dev/null | head -1 || true
