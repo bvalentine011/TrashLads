@@ -1,0 +1,78 @@
+/**
+ * Sends the welcome and booking-confirmation emails.
+ *
+ * Each email has a key (welcome:<uid>, confirmation:<bookingId>). The key is claimed in
+ * Firestore before sending, so a trigger that fires twice never emails anyone twice.
+ * Recipients always come from Firebase Auth, never from a field a browser can write,
+ * so nobody can use Trash Lads to email an address that isn't theirs.
+ */
+import type { Booking } from "../domain/types";
+import { confirmationEmail, welcomeEmail, type EmailContent } from "../emails/templates";
+
+export interface OutgoingEmail extends EmailContent {
+  to: string;
+  idempotencyKey: string;
+}
+
+export interface EmailDeps {
+  /** Returns false if this key was already claimed (already sent or in progress). */
+  claim(key: string, info: { to: string; kind: string }): Promise<boolean>;
+  record(key: string, result: { status: "sent"; providerId: string } | { status: "failed" | "skipped"; reason: string }): Promise<void>;
+  /** Null when no email provider is set up yet. */
+  send: ((msg: OutgoingEmail) => Promise<{ id: string }>) | null;
+  authUser(uid: string): Promise<{ email?: string; emailVerified?: boolean; name?: string } | null>;
+  property(id: string): Promise<{ name?: string; placementStartMinutes?: number } | null>;
+  log(msg: string, data?: Record<string, unknown>): void;
+}
+
+export type EmailOutcome = "sent" | "duplicate" | "no_recipient" | "not_configured" | "failed";
+
+async function deliver(deps: EmailDeps, key: string, kind: string, to: string | undefined, content: EmailContent): Promise<EmailOutcome> {
+  if (!to) {
+    deps.log("email skipped: no address", { key });
+    return "no_recipient";
+  }
+  if (!deps.send) {
+    deps.log("email skipped: RESEND_API_KEY not set", { key });
+    return "not_configured";
+  }
+  if (!(await deps.claim(key, { to, kind }))) return "duplicate";
+  try {
+    const { id } = await deps.send({ ...content, to, idempotencyKey: key });
+    await deps.record(key, { status: "sent", providerId: id });
+    return "sent";
+  } catch (err) {
+    const reason = (err as Error).message.slice(0, 500);
+    await deps.record(key, { status: "failed", reason });
+    deps.log("email failed", { key, reason });
+    return "failed";
+  }
+}
+
+export async function sendWelcome(deps: EmailDeps, uid: string, profileName?: string): Promise<EmailOutcome> {
+  const user = await deps.authUser(uid);
+  return deliver(deps, `welcome:${uid}`, "welcome", user?.email, welcomeEmail({ name: user?.name || profileName }));
+}
+
+/** Call with the booking before and after a change. Sends only on the move into "confirmed". */
+export async function sendConfirmationIfNewlyConfirmed(
+  deps: EmailDeps,
+  before: Pick<Booking, "status"> | undefined,
+  after: Booking,
+): Promise<EmailOutcome | "not_applicable"> {
+  if (after.status !== "confirmed" || before?.status === "confirmed") return "not_applicable";
+  const [user, property] = await Promise.all([deps.authUser(after.uid), deps.property(after.propertyId)]);
+  const content = confirmationEmail({
+    name: after.contact?.name || user?.name,
+    bookingId: after.id,
+    serviceDate: after.serviceDate,
+    propertyName: property?.name || "Your community",
+    buildingLabel: after.buildingLabel,
+    unitLabel: after.unitLabel,
+    bagCount: after.bagCount,
+    instructions: after.instructions,
+    totalCents: after.price.totalCents,
+    placementStartMinutes: property?.placementStartMinutes,
+  });
+  return deliver(deps, `confirmation:${after.id}`, "confirmation", user?.email, content);
+}

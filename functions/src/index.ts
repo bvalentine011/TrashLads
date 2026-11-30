@@ -1,13 +1,18 @@
 import { initializeApp } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
+import { getAuth } from "firebase-admin/auth";
+import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { defineSecret } from "firebase-functions/params";
 import { HttpsError, onCall, onRequest, type CallableRequest } from "firebase-functions/v2/https";
 import { onSchedule } from "firebase-functions/v2/scheduler";
+import { onDocumentCreated, onDocumentUpdated } from "firebase-functions/v2/firestore";
 import { logger, setGlobalOptions } from "firebase-functions/v2";
 import Stripe from "stripe";
 import { FirestoreStore } from "./adapters/firestoreStore";
 import { assertKeyAllowed } from "./adapters/liveModeGuard";
 import { StripeGateway } from "./adapters/stripeGateway";
+import { resendSender } from "./adapters/resend";
+import { sendConfirmationIfNewlyConfirmed, sendWelcome, type EmailDeps } from "./services/emails";
+import type { Booking } from "./domain/types";
 import { ROLES } from "./config";
 import { AppError } from "./domain/errors";
 import { createBookingPayment, expireHolds } from "./services/booking";
@@ -21,6 +26,8 @@ import { ownerSetBookingStatus, ownerStartRoute } from "./services/ownerRoute";
 const STRIPE_SECRET_KEY = defineSecret("STRIPE_SECRET_KEY");
 const STRIPE_WEBHOOK_SECRET = defineSecret("STRIPE_WEBHOOK_SECRET");
 const secrets = [STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET];
+/** Resend API key for welcome and confirmation emails. Emails are skipped until it is set. */
+const RESEND_API_KEY = defineSecret("RESEND_API_KEY");
 const region = "us-east1";
 /**
  * App Check blocks calls that don't come from your real website. It's on unless
@@ -126,3 +133,57 @@ export const releaseUnpaidHolds = onSchedule({ region, secrets, schedule: "every
   const result = await expireHolds(context().ctx);
   if (result.expired || result.skipped) logger.info("holds released", result);
 });
+
+/** Firestore + Auth + Resend wiring for the email service. */
+function emailDeps(): EmailDeps {
+  const log = db.collection("emailLog");
+  return {
+    async claim(key, info) {
+      try {
+        await log.doc(key.replace(/\//g, "_")).create({ ...info, status: "sending", createdAt: FieldValue.serverTimestamp() });
+        return true;
+      } catch (err) {
+        if ((err as { code?: number }).code === 6) return false; // ALREADY_EXISTS
+        throw err;
+      }
+    },
+    async record(key, result) {
+      await log.doc(key.replace(/\//g, "_")).set({ ...result, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    },
+    send: resendSender(RESEND_API_KEY.value()),
+    async authUser(uid) {
+      try {
+        const u = await getAuth().getUser(uid);
+        return { email: u.email, emailVerified: u.emailVerified, name: u.displayName };
+      } catch {
+        return null;
+      }
+    },
+    async property(id) {
+      const snap = await db.collection("properties").doc(id).get();
+      return snap.exists ? (snap.data() as { name?: string; placementStartMinutes?: number }) : null;
+    },
+    log: (msg, data) => logger.info(msg, data),
+  };
+}
+
+/** Welcome email, sent once when a new account's profile is created at sign-up. */
+export const welcomeEmail = onDocumentCreated(
+  { document: "users/{uid}", region, secrets: [RESEND_API_KEY] },
+  async (event) => {
+    const outcome = await sendWelcome(emailDeps(), event.params.uid, event.data?.get("name"));
+    logger.info("welcome email", { uid: event.params.uid, outcome });
+  },
+);
+
+/** Confirmation email, sent once when the Stripe webhook marks a booking as paid. */
+export const bookingConfirmedEmail = onDocumentUpdated(
+  { document: "bookings/{bookingId}", region, secrets: [RESEND_API_KEY] },
+  async (event) => {
+    const before = event.data?.before.data() as Booking | undefined;
+    const after = event.data?.after.data() as Booking | undefined;
+    if (!after || after.status !== "confirmed" || before?.status === "confirmed") return;
+    const outcome = await sendConfirmationIfNewlyConfirmed(emailDeps(), before, { ...after, id: event.params.bookingId });
+    logger.info("confirmation email", { bookingId: event.params.bookingId, outcome });
+  },
+);

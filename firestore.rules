@@ -74,5 +74,6 @@ service cloud.firestore {
 
     match /unitNights/{key} { allow read, write: if false; }
     match /webhookEvents/{eventId} { allow read, write: if false; }
+    match /emailLog/{key} { allow read, write: if false; }
   }
 }

@@ -70,14 +70,17 @@ jobs:
             cloudscheduler.googleapis.com firestore.googleapis.com firebaserules.googleapis.com \
             firebasehosting.googleapis.com identitytoolkit.googleapis.com iamcredentials.googleapis.com
 
-      - name: Store the Stripe keys in Google Secret Manager
+      - name: Store the Stripe and email keys in Google Secret Manager
         env:
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
           STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
         run: |
           printf '%s' "$STRIPE_SECRET_KEY" | npx -y firebase-tools@14 functions:secrets:set STRIPE_SECRET_KEY --data-file=- --project "$PROJECT" --non-interactive
           # The webhook secret only exists after the first deploy; a placeholder lets that deploy go through.
           printf '%s' "${STRIPE_WEBHOOK_SECRET:-whsec_not_set_yet}" | npx -y firebase-tools@14 functions:secrets:set STRIPE_WEBHOOK_SECRET --data-file=- --project "$PROJECT" --non-interactive
+          # Welcome and confirmation emails are skipped (not failed) until a real Resend key is added.
+          printf '%s' "${RESEND_API_KEY:-re_not_set_yet}" | npx -y firebase-tools@14 functions:secrets:set RESEND_API_KEY --data-file=- --project "$PROJECT" --non-interactive
 
       - name: Deploy
         run: npx -y firebase-tools@14 deploy --project "$PROJECT" --non-interactive --force

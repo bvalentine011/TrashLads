@@ -56,3 +56,17 @@ export const ROLES = {
   /** Firebase Auth custom claim that marks an owner account. */
   ownerClaim: "owner",
 } as const;
+
+export const SITE = {
+  url: "https://trashlads.com",
+} as const;
+
+export const EMAIL = {
+  /** Must be on a domain verified in Resend (trashlads.com). */
+  from: "Trash Lads <hello@trashlads.com>",
+  /**
+   * Where replies go. Leave empty to send replies to the "from" address, which only works
+   * once that mailbox exists. Set this to the business inbox you actually read.
+   */
+  replyTo: "",
+} as const;

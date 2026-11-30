@@ -29,6 +29,7 @@ Open the address it prints. A yellow bar marks demo mode: sample data, pretend p
 | `firestore.rules` | Browsers can read their own records and file support reports; anything that involves money or status is written only by the server |
 | `rules-test/` | Tests for the rules against the Firebase emulator |
 | `docs/PAYMENTS.md` | How payments work, test cards, and the go-live checklist |
+| `docs/EMAIL.md` | Welcome and booking-confirmation emails, and how to turn them on |
 
 ### Screens
 
