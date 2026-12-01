@@ -60,9 +60,17 @@ function frame(preheader: string, body: string): string {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.paper};">
 <tr><td align="center" style="padding:24px 12px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid ${C.line};">
-<tr><td style="background:${C.forest};padding:22px 28px;">
-<a href="${SITE.url}" style="text-decoration:none;font-family:Arial,Helvetica,sans-serif;font-size:22px;font-weight:800;color:#ffffff;letter-spacing:-0.3px;">Trash Lads</a>
-<div style="height:4px;width:48px;background:${C.hiVis};border-radius:2px;margin-top:10px;"></div>
+<tr><td style="background:${C.forest};padding:18px 28px;">
+<a href="${SITE.url}" style="text-decoration:none;">
+<table role="presentation" cellpadding="0" cellspacing="0"><tr>
+<td valign="middle" style="padding-right:14px;"><img src="${SITE.url}/email-logo.png" width="72" height="72" alt="Trash Lads" style="display:block;width:72px;height:72px;border:0;"></td>
+<td valign="middle" style="font-family:Arial,Helvetica,sans-serif;">
+<div style="font-size:22px;font-weight:800;color:#ffffff;letter-spacing:-0.3px;line-height:1.1;">Trash Lads</div>
+<div style="height:4px;width:40px;background:${C.hiVis};border-radius:2px;margin:8px 0 6px;"></div>
+<div style="font-size:13px;color:${C.dusk};">Doorstep trash pickup</div>
+</td>
+</tr></table>
+</a>
 </td></tr>
 <tr><td style="padding:28px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.55;color:${C.ink};">
 ${body}
