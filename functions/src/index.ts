@@ -155,7 +155,8 @@ function emailDeps(): EmailDeps {
       try {
         const u = await getAuth().getUser(uid);
         return { email: u.email, emailVerified: u.emailVerified, name: u.displayName };
-      } catch {
+      } catch (err) {
+        logger.error("couldn't read the account for an email", { uid, error: (err as Error).message });
         return null;
       }
     },
