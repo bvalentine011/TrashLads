@@ -70,3 +70,11 @@ export const EMAIL = {
    */
   replyTo: "",
 } as const;
+
+export const PHOTOS = {
+  /** Proof-of-pickup photos are deleted this many days after they're taken. */
+  retentionDays: 30,
+  /** The app shrinks photos to about 150–400 KB before upload; anything outside this range is refused. */
+  minBytes: 2_000,
+  maxBytes: 750_000,
+} as const;

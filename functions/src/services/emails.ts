@@ -7,7 +7,7 @@
  * so nobody can use Trash Lads to email an address that isn't theirs.
  */
 import type { Booking } from "../domain/types";
-import { confirmationEmail, welcomeEmail, type EmailContent } from "../emails/templates";
+import { confirmationEmail, pickedUpEmail, welcomeEmail, type EmailContent } from "../emails/templates";
 
 export interface OutgoingEmail extends EmailContent {
   to: string;
@@ -22,6 +22,8 @@ export interface EmailDeps {
   send: ((msg: OutgoingEmail) => Promise<{ id: string }>) | null;
   authUser(uid: string): Promise<{ email?: string; emailVerified?: boolean; name?: string } | null>;
   property(id: string): Promise<{ name?: string; placementStartMinutes?: number } | null>;
+  /** The proof-of-pickup JPEG, if there is one. */
+  photo(bookingId: string): Promise<Buffer | null>;
   log(msg: string, data?: Record<string, unknown>): void;
 }
 
@@ -75,4 +77,26 @@ export async function sendConfirmationIfNewlyConfirmed(
     placementStartMinutes: property?.placementStartMinutes,
   });
   return deliver(deps, `confirmation:${after.id}`, "confirmation", user?.email, content);
+}
+
+/** Call with the booking before and after a change. Sends only on the move into "completed", with the photo inline. */
+export async function sendPickedUpIfNewlyCompleted(
+  deps: EmailDeps,
+  before: Pick<Booking, "status"> | undefined,
+  after: Booking,
+): Promise<EmailOutcome | "not_applicable"> {
+  if (after.status !== "completed" || before?.status === "completed") return "not_applicable";
+  const [user, property, photo] = await Promise.all([deps.authUser(after.uid), deps.property(after.propertyId), deps.photo(after.id)]);
+  const content = pickedUpEmail({
+    name: after.contact?.name || user?.name,
+    bookingId: after.id,
+    serviceDate: after.serviceDate,
+    propertyName: property?.name || "your community",
+    buildingLabel: after.buildingLabel,
+    unitLabel: after.unitLabel,
+    bagCount: after.bagCount,
+    completedAt: after.completedAt ?? after.updatedAt,
+    photoJpeg: photo ?? undefined,
+  });
+  return deliver(deps, `pickedup:${after.id}`, "picked_up", user?.email, content);
 }

@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { createBookingPayment } from "../src/services/booking";
-import { ownerSetBookingStatus, ownerStartRoute } from "../src/services/ownerRoute";
+import { ownerSetBookingStatus, ownerStartRoute, purgeExpiredPhotos } from "../src/services/ownerRoute";
 import { handleWebhookEvent } from "../src/services/webhook";
 import { addUser, bookingRequest, event, setup } from "./fakes";
+
+/** A small fake JPEG: the right header bytes, padded to a realistic size. */
+const jpeg = (size = 5000) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(size - 6, 7), Buffer.from([0xff, 0xd9])]);
+const PHOTO = `data:image/jpeg;base64,${jpeg().toString("base64")}`;
 
 async function night() {
   const s = setup();
@@ -30,7 +34,7 @@ describe("owner route actions", () => {
 
   it("completes, marks missed with a note, and undoes", async () => {
     const { ctx, store, owner, ids } = await night();
-    await ownerSetBookingStatus(ctx, owner, { bookingId: ids[0], status: "completed" });
+    await ownerSetBookingStatus(ctx, owner, { bookingId: ids[0], status: "completed", photo: PHOTO });
     expect(store.bookings.get(ids[0])!.completedAt).toBeTruthy();
     await expect(ownerSetBookingStatus(ctx, owner, { bookingId: ids[1], status: "missed" })).rejects.toThrow(/note/);
     await ownerSetBookingStatus(ctx, owner, { bookingId: ids[1], status: "missed", note: "Bags not out at 9 PM" });
@@ -41,8 +45,40 @@ describe("owner route actions", () => {
 
   it("can't put an unpaid booking on the route or skip states", async () => {
     const { ctx, owner, ids } = await night();
-    await expect(ownerSetBookingStatus(ctx, owner, { bookingId: ids[2], status: "completed" })).rejects.toThrow(/pending payment/);
+    await expect(ownerSetBookingStatus(ctx, owner, { bookingId: ids[2], status: "completed", photo: PHOTO })).rejects.toThrow(/pending payment/);
     await expect(ownerSetBookingStatus(ctx, owner, { bookingId: ids[0], status: "pending_payment" })).rejects.toThrow(/can't be set/);
+  });
+
+  it("requires a photo to complete a stop", async () => {
+    const { ctx, store, owner, ids } = await night();
+    await expect(ownerSetBookingStatus(ctx, owner, { bookingId: ids[0], status: "completed" })).rejects.toThrow(/Take a photo/);
+    await expect(ownerSetBookingStatus(ctx, owner, { bookingId: ids[0], status: "completed", photo: "bm90IGEgcGhvdG8=" })).rejects.toThrow(/empty/);
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.alloc(5000)]).toString("base64");
+    await expect(ownerSetBookingStatus(ctx, owner, { bookingId: ids[0], status: "completed", photo: png })).rejects.toThrow(/couldn't be read/);
+    await expect(ownerSetBookingStatus(ctx, owner, { bookingId: ids[0], status: "completed", photo: jpeg(900_000).toString("base64") })).rejects.toThrow(/too large/);
+    expect(store.bookings.get(ids[0])!.status).toBe("confirmed");
+    expect(store.photos.size).toBe(0);
+  });
+
+  it("saves the photo for that customer and records it on the booking", async () => {
+    const { ctx, store, owner, ids } = await night();
+    const b = await ownerSetBookingStatus(ctx, owner, { bookingId: ids[1], status: "completed", photo: PHOTO });
+    const saved = store.photos.get(ids[1])!;
+    expect(saved.uid).toBe(store.bookings.get(ids[1])!.uid);
+    expect(saved.jpeg.equals(jpeg())).toBe(true);
+    expect(b.photo).toMatchObject({ bytes: 5000 });
+    expect(Date.parse(b.photo!.expiresAt) - Date.parse(b.photo!.takenAt)).toBe(30 * 86_400_000);
+    // Missed stops don't need a photo.
+    await expect(ownerSetBookingStatus(ctx, owner, { bookingId: ids[0], status: "missed", note: "Gate locked" })).resolves.toMatchObject({ status: "missed" });
+  });
+
+  it("deletes photos after 30 days", async () => {
+    const { ctx, store, owner, ids } = await night();
+    await ownerSetBookingStatus(ctx, owner, { bookingId: ids[0], status: "completed", photo: PHOTO });
+    expect(await purgeExpiredPhotos(ctx)).toBe(0);
+    const later = { ...ctx, now: () => new Date(ctx.now().getTime() + 31 * 86_400_000) };
+    expect(await purgeExpiredPhotos(later)).toBe(1);
+    expect(store.photos.size).toBe(0);
   });
 
   it("frees the slot when the owner cancels", async () => {

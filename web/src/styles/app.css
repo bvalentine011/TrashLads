@@ -302,3 +302,13 @@ dialog::backdrop { background: rgb(16 42 38 / .55); }
   .tl-animate .tl-window { animation: none; }
 }
 .btn-reset { display: block; }
+
+/* Proof-of-pickup photos */
+.pickup-photo { margin: 0; display: grid; gap: .4rem; }
+.pickup-photo img { display: block; width: 100%; max-height: 60vh; object-fit: contain; background: var(--forest); border-radius: 12px; }
+.pickup-photo.loading { min-height: 180px; display: grid; place-items: center; border-radius: 12px; background: var(--line-soft, #e6ece5); color: var(--muted, #5b6b66); font-size: .9rem; }
+.photo-drop { display: flex; align-items: center; justify-content: center; gap: .4rem; width: 100%; min-height: 160px; border: 2px dashed var(--moss); border-radius: 14px; background: rgb(62 107 79 / .06); color: var(--forest); font: inherit; font-weight: 800; font-size: 1.1rem; cursor: pointer; }
+.photo-drop:hover { background: rgb(62 107 79 / .12); }
+.photo-drop:focus-visible { outline: 3px solid var(--hivis); outline-offset: 2px; }
+.photo-drop:disabled { opacity: .6; cursor: progress; }
+.photo-drop svg { width: 22px; height: 22px; }

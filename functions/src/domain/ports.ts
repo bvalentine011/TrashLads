@@ -59,7 +59,24 @@ export interface Store {
   /** Lets Stripe's retry process the event again after a failure. */
   releaseEvent(eventId: string): Promise<void>;
 
+  /** Proof-of-pickup photos, one per booking (a retake replaces it). */
+  savePickupPhoto(photo: PickupPhoto): Promise<void>;
+  getPickupPhoto(bookingId: string): Promise<PickupPhoto | null>;
+  deletePickupPhoto(bookingId: string): Promise<void>;
+  /** Deletes up to `limit` photos whose expiresAt is before now; returns how many. */
+  deleteExpiredPhotos(nowIso: string, limit: number): Promise<number>;
+
   audit(entry: AuditEntry): Promise<void>;
+}
+
+export interface PickupPhoto {
+  bookingId: string;
+  /** The customer's uid, so security rules let them (and the owner) read it. */
+  uid: string;
+  jpeg: Buffer;
+  takenAt: string;
+  expiresAt: string;
+  takenBy: string;
 }
 
 export interface CreatePaymentIntentInput {

@@ -46,6 +46,8 @@ export interface Booking {
   status: BookingStatus;
   paidAt?: string;
   completedAt?: string;
+  /** Proof-of-pickup photo info; the image is loaded separately with getPickupPhoto. */
+  photo?: { takenAt: string; expiresAt: string; bytes: number };
   ownerNote?: string;
   amountRefundedCents: number;
   refundState: "none" | "pending" | "partial" | "full";

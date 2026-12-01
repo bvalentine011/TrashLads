@@ -1,7 +1,7 @@
 import type { Firestore, Transaction } from "firebase-admin/firestore";
 import { FieldValue } from "firebase-admin/firestore";
 import { AppError } from "../domain/errors";
-import type { Store } from "../domain/ports";
+import type { PickupPhoto, Store } from "../domain/ports";
 import { ACTIVE_STATUSES, type AuditEntry, type Booking, type BookingStatus, type Property, type RefundRequest, type UserRecord } from "../domain/types";
 
 /**
@@ -13,6 +13,7 @@ import { ACTIVE_STATUSES, type AuditEntry, type Booking, type BookingStatus, typ
  *   unitNights/{date__prop__unit}   one active booking per unit per night
  *   refundRequests/{id}
  *   webhookEvents/{stripeEventId}   idempotency ledger
+ *   pickupPhotos/{bookingId}        proof-of-pickup JPEG (readable by that customer and the owner)
  *   auditLog/{auto}
  */
 const STALE_CLAIM_MS = 5 * 60_000;
@@ -185,6 +186,30 @@ export class FirestoreStore implements Store {
 
   async releaseEvent(eventId: string): Promise<void> {
     await this.events().doc(eventId).delete();
+  }
+
+  async savePickupPhoto(p: PickupPhoto): Promise<void> {
+    await this.db.collection("pickupPhotos").doc(p.bookingId).set({ ...p, contentType: "image/jpeg" });
+  }
+
+  async getPickupPhoto(bookingId: string): Promise<PickupPhoto | null> {
+    const snap = await this.db.collection("pickupPhotos").doc(bookingId).get();
+    if (!snap.exists) return null;
+    const d = snap.data()!;
+    return { bookingId, uid: d.uid, jpeg: Buffer.from(d.jpeg), takenAt: d.takenAt, expiresAt: d.expiresAt, takenBy: d.takenBy };
+  }
+
+  async deletePickupPhoto(bookingId: string): Promise<void> {
+    await this.db.collection("pickupPhotos").doc(bookingId).delete();
+  }
+
+  async deleteExpiredPhotos(nowIso: string, limit: number): Promise<number> {
+    const snap = await this.db.collection("pickupPhotos").where("expiresAt", "<", nowIso).select().limit(limit).get();
+    if (snap.empty) return 0;
+    const batch = this.db.batch();
+    snap.docs.forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+    return snap.size;
   }
 
   async audit(entry: AuditEntry): Promise<void> {

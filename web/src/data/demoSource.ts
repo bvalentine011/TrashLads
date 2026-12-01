@@ -69,6 +69,8 @@ export function createDemoSource(): DataSource {
   const users = new Map<string, SessionUser>(saved ? saved.users.map((u) => [u.uid, u]) : [[RESIDENT.uid, { ...RESIDENT }], [OWNER.uid, { ...OWNER }]]);
   let session: SessionUser | null = saved?.session ? users.get(saved.session) ?? null : null;
   const bookings = new Map((saved?.bookings ?? sampleBookings()).map((b) => [b.id, b]));
+  /** Demo pickup photos live only for this browser tab. */
+  const demoPhotos = new Map<string, string>();
   const refunds = new Map<string, RefundRequest>((saved?.refunds ?? []).map((r) => [r.id, r]));
   const support = new Map<string, SupportRequest>((saved?.support ?? []).map((r) => [r.id, r]));
   const persist = () => {
@@ -238,13 +240,29 @@ export function createDemoSource(): DataSource {
     watchNight(date, cb) {
       return watch(() => [...bookings.values()].filter((b) => b.serviceDate === date).map((b) => ({ ...b })), cb);
     },
+    async ownerCompleteWithPhoto(bid, photo) {
+      owner();
+      await wait();
+      const b = bookings.get(bid)!;
+      if (!photo.startsWith("data:image/jpeg")) throw new Error("Take a photo of the pickup to complete this stop.");
+      demoPhotos.set(bid, photo);
+      const now = new Date();
+      b.status = "completed";
+      b.completedAt = now.toISOString();
+      b.photo = { takenAt: now.toISOString(), expiresAt: new Date(now.getTime() + 30 * 86_400_000).toISOString(), bytes: Math.round(photo.length * 0.75) };
+      emit();
+    },
+    async getPickupPhoto(bid) {
+      await wait();
+      return demoPhotos.get(bid) ?? null;
+    },
     async ownerSetStatus(bid, status: BookingStatus, note) {
       owner();
       await wait();
       const b = bookings.get(bid)!;
       if (status === "missed" && !note) throw new Error("Add a short note on why the pickup was missed.");
+      if (status === "completed") throw new Error("Take a photo of the pickup to complete this stop.");
       b.status = status;
-      if (status === "completed") b.completedAt = new Date().toISOString();
       if (note) b.ownerNote = note;
       emit();
     },

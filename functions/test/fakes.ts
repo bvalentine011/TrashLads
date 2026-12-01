@@ -1,4 +1,4 @@
-import type { CreatePaymentIntentInput, GatewayPaymentIntent, GatewayPaymentMethod, PaymentGateway, Store } from "../src/domain/ports";
+import type { CreatePaymentIntentInput, GatewayPaymentIntent, GatewayPaymentMethod, PaymentGateway, PickupPhoto, Store } from "../src/domain/ports";
 import { ACTIVE_STATUSES, type AuditEntry, type Booking, type BookingStatus, type Property, type RefundRequest, type UserRecord } from "../src/domain/types";
 import { AppError } from "../src/domain/errors";
 import type { Caller, Ctx } from "../src/services/context";
@@ -17,6 +17,7 @@ export class MemoryStore implements Store {
   refundLedger = new Set<string>();
   events = new Map<string, { status: "processing" | "done"; claimedAt: string }>();
   auditLog: AuditEntry[] = [];
+  photos = new Map<string, PickupPhoto>();
 
   private unitKey(b: Booking) {
     return `${b.serviceDate}|${b.propertyId}|${(b.buildingLabel || "-").toUpperCase()}|${b.unitLabel.toUpperCase()}`;
@@ -105,6 +106,14 @@ export class MemoryStore implements Store {
   }
   async completeEvent(id: string) { this.events.get(id)!.status = "done"; }
   async releaseEvent(id: string) { this.events.delete(id); }
+  async savePickupPhoto(p: PickupPhoto) { this.photos.set(p.bookingId, { ...p, jpeg: Buffer.from(p.jpeg) }); }
+  async getPickupPhoto(id: string) { return this.photos.get(id) ?? null; }
+  async deletePickupPhoto(id: string) { this.photos.delete(id); }
+  async deleteExpiredPhotos(nowIso: string, limit: number) {
+    let n = 0;
+    for (const [id, p] of this.photos) if (p.expiresAt < nowIso && n < limit) { this.photos.delete(id); n++; }
+    return n;
+  }
   async audit(e: AuditEntry) { this.auditLog.push(clone(e)); }
 
   actions() { return this.auditLog.map((a) => a.action); }

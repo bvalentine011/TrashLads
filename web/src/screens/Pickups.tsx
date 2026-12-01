@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { PickupPhoto } from "../components/PickupPhoto";
 import { Bags, Dialog, shortRef, StatusBadge } from "../components/ui";
 import { useData, useLive } from "../data/DataContext";
 import { canCancel, clock, easternNow, formatDate, money, SCHEDULE } from "../data/rules";
@@ -15,6 +16,7 @@ export function Pickups() {
   const [tab, setTab] = useState<Tab>("upcoming");
   const [cancelling, setCancelling] = useState<Booking | null>(null);
   const [asking, setAsking] = useState<Booking | null>(null);
+  const [viewing, setViewing] = useState<Booking | null>(null);
 
   const today = easternNow().date;
   const groups: Record<Tab, Booking[]> = { upcoming: [], past: [], canceled: [] };
@@ -81,6 +83,9 @@ export function Pickups() {
                 )}
                 <div className="row">
                   <Link to={`/confirmation/${b.id}`} className="btn btn-outline btn-sm">Details</Link>
+                  {b.status === "completed" && b.photo && (
+                    <button className="btn btn-dark btn-sm" onClick={() => setViewing(b)}>See pickup photo</button>
+                  )}
                   {b.status === "confirmed" && canCancel(b.serviceDate) && (
                     <button className="btn btn-danger btn-sm" onClick={() => setCancelling(b)}>Cancel pickup</button>
                   )}
@@ -96,6 +101,10 @@ export function Pickups() {
 
       <CancelDialog booking={cancelling} onClose={() => setCancelling(null)} />
       <RefundDialog booking={asking} onClose={() => setAsking(null)} />
+      <Dialog open={!!viewing} onClose={() => setViewing(null)} title={viewing ? `Picked up ${formatDate(viewing.serviceDate)}` : ""}>
+        {viewing && <PickupPhoto booking={viewing} />}
+        <div className="row"><button className="btn btn-outline" onClick={() => setViewing(null)}>Close</button></div>
+      </Dialog>
     </>
   );
 }

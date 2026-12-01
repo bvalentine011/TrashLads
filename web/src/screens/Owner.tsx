@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { PickupPhoto } from "../components/PickupPhoto";
+import { compressPhoto } from "../data/photo";
 import { Bags, Dialog, Plate, shortRef, StatusBadge } from "../components/ui";
 import { useData, useLive } from "../data/DataContext";
 import { CAPACITY, clock, easternNow, formatDate, money, SCHEDULE } from "../data/rules";
@@ -21,6 +23,7 @@ export function Owner() {
   const [properties, setProperties] = useState<Property[]>([]);
   const [open, setOpen] = useState<Booking | null>(null);
   const [missing, setMissing] = useState<Booking | null>(null);
+  const [completing, setCompleting] = useState<Booking | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -160,9 +163,12 @@ export function Owner() {
                                 <div className="stop-actions">
                                   {(b.status === "confirmed" || b.status === "in_progress") && (
                                     <>
-                                      <button className="btn btn-dark btn-sm" disabled={busyId === b.id} onClick={() => act(() => data.ownerSetStatus(b.id, "completed"), b.id)}>Mark complete</button>
+                                      <button className="btn btn-dark btn-sm" disabled={busyId === b.id} onClick={() => setCompleting(b)}><CameraIcon /> Photo &amp; complete</button>
                                       <button className="btn btn-outline btn-sm" disabled={busyId === b.id} onClick={() => setMissing(b)}>Missed</button>
                                     </>
+                                  )}
+                                  {b.status === "completed" && b.photo && (
+                                    <button className="btn btn-outline btn-sm" onClick={() => setOpen(b)}>See photo</button>
                                   )}
                                   {(b.status === "completed" || b.status === "missed") && (
                                     <button className="btn btn-outline btn-sm" disabled={busyId === b.id} onClick={() => act(() => data.ownerSetStatus(b.id, "confirmed"), b.id)}>Undo</button>
@@ -184,6 +190,7 @@ export function Owner() {
 
       <StopDialog booking={open} propertyName={open ? propName(open.propertyId) : ""} onClose={() => setOpen(null)} />
       <MissedDialog booking={missing} onClose={() => setMissing(null)} />
+      <CompleteDialog booking={completing} onClose={() => setCompleting(null)} />
     </div>
   );
 }
@@ -280,6 +287,7 @@ function StopDialog({ booking, propertyName, onClose }: { booking: Booking | nul
         <div><dt>Resident</dt><dd>{booking.contact.name}, <a href={`tel:${booking.contact.phone}`}>{booking.contact.phone}</a></dd></div>
         {booking.instructions && <div><dt>Instructions</dt><dd>{booking.instructions}</dd></div>}
         {booking.ownerNote && <div><dt>Note</dt><dd>{booking.ownerNote}</dd></div>}
+        {booking.status === "completed" && booking.photo && <div><dt>Photo</dt><dd><PickupPhoto booking={booking} /></dd></div>}
         <div><dt>Paid</dt><dd>{money(booking.price.totalCents)}{booking.amountRefundedCents ? `, ${money(booking.amountRefundedCents)} refunded` : ""}</dd></div>
       </dl>
       {booking.paidAt && left > 0 && (
@@ -331,6 +339,77 @@ function MissedDialog({ booking, onClose }: { booking: Booking | null; onClose: 
       <div className="row">
         <button className="btn btn-dark" disabled={busy} onClick={go}>Mark missed</button>
         <button className="btn btn-outline" onClick={onClose}>Back</button>
+      </div>
+    </Dialog>
+  );
+}
+
+function CameraIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ marginRight: ".35rem", verticalAlign: "-3px" }}>
+      <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+      <circle cx="12" cy="13" r="3.5" />
+    </svg>
+  );
+}
+
+/** A stop can only be completed with a photo. The camera opens straight from the button on phones. */
+function CompleteDialog({ booking, onClose }: { booking: Booking | null; onClose: () => void }) {
+  const { data } = useData();
+  const input = useRef<HTMLInputElement>(null);
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [busy, setBusy] = useState<"processing" | "saving" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => { setPhoto(null); setError(null); setBusy(null); }, [booking?.id]);
+
+  async function picked(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setError(null);
+    setBusy("processing");
+    try {
+      setPhoto(await compressPhoto(file));
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function complete() {
+    if (!booking || !photo) return;
+    setBusy("saving");
+    setError(null);
+    try {
+      await data.ownerCompleteWithPhoto(booking.id, photo);
+      onClose();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <Dialog open={!!booking} onClose={onClose} title={booking ? `Complete unit ${booking.unitLabel}` : ""}>
+      <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={picked} />
+      {photo ? (
+        <figure className="pickup-photo">
+          <img src={photo} alt="Photo you just took" />
+        </figure>
+      ) : (
+        <button className="photo-drop" onClick={() => input.current?.click()} disabled={!!busy}>
+          <CameraIcon />
+          {busy === "processing" ? "Getting the photo ready…" : "Take photo"}
+        </button>
+      )}
+      <p className="hint">Photograph the empty spot by the door, or the bags at the compactor. Keep people out of the shot. The resident gets this photo by email.</p>
+      {error && <p className="alert" role="alert">{error}</p>}
+      <div className="row">
+        <button className="btn btn-dark" disabled={!photo || !!busy} onClick={complete}>{busy === "saving" ? "Saving…" : "Complete stop"}</button>
+        {photo && <button className="btn btn-outline" disabled={!!busy} onClick={() => input.current?.click()}>Retake</button>}
+        <button className="btn btn-outline" disabled={busy === "saving"} onClick={onClose}>Back</button>
       </div>
     </Dialog>
   );

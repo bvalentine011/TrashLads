@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { clock, confirmationEmail, escapeHtml, longDate, welcomeEmail } from "../src/emails/templates";
-import { sendConfirmationIfNewlyConfirmed, sendWelcome, type EmailDeps, type OutgoingEmail } from "../src/services/emails";
+import { clock, confirmationEmail, escapeHtml, longDate, pickedUpEmail, welcomeEmail } from "../src/emails/templates";
+import { sendConfirmationIfNewlyConfirmed, sendPickedUpIfNewlyCompleted, sendWelcome, type EmailDeps, type OutgoingEmail } from "../src/services/emails";
 import type { Booking } from "../src/domain/types";
 
 function deps(over: Partial<EmailDeps> = {}) {
@@ -21,6 +21,7 @@ function deps(over: Partial<EmailDeps> = {}) {
     },
     authUser: async (uid) => (uid === "u1" ? { email: "sam@example.com", name: "Sam Rivera" } : null),
     property: async () => ({ name: "Sample Commons", placementStartMinutes: 1050 }),
+    photo: async (id) => (id === "abcdef1234567890" ? Buffer.from([0xff, 0xd8, 0xff, 1, 2, 3]) : null),
     log: () => {},
     ...over,
   };
@@ -115,5 +116,29 @@ describe("sending", () => {
     const { d, claimed } = deps({ send: async () => { throw new Error("Resend 403: domain not verified"); } });
     expect(await sendWelcome(d, "u1")).toBe("failed");
     expect(claimed.get("welcome:u1").status).toBe("failed");
+  });
+});
+
+describe("picked-up email", () => {
+  it("shows the photo inline and the Eastern time", () => {
+    const e = pickedUpEmail({
+      name: "Sam Rivera", bookingId: "abcdef1234", serviceDate: "2026-12-03", propertyName: "Sample Commons",
+      buildingLabel: "4", unitLabel: "212", bagCount: 2, completedAt: "2026-12-04T01:42:00Z", photoJpeg: Buffer.from([0xff, 0xd8, 0xff]),
+    });
+    expect(e.subject).toBe("Picked up: Thursday, December 3");
+    expect(e.html).toContain('src="cid:pickup-photo"');
+    expect(e.text).toContain("at 8:42 PM on Thursday, December 3");
+    expect(e.attachments).toEqual([{ filename: "pickup-photo.jpg", contentBase64: "/9j/", contentId: "pickup-photo" }]);
+  });
+
+  it("sends once, only on the move into completed", async () => {
+    const { d, sent } = deps();
+    const done = booking({ status: "completed", completedAt: "2026-12-04T01:42:00Z" } as Partial<Booking>);
+    expect(await sendPickedUpIfNewlyCompleted(d, { status: "in_progress" }, booking({ status: "missed" }))).toBe("not_applicable");
+    expect(await sendPickedUpIfNewlyCompleted(d, { status: "in_progress" }, done)).toBe("sent");
+    expect(await sendPickedUpIfNewlyCompleted(d, { status: "confirmed" }, done)).toBe("duplicate");
+    expect(sent).toHaveLength(1);
+    expect(sent[0].attachments?.[0].contentId).toBe("pickup-photo");
+    expect(sent[0].to).toBe("sam@example.com");
   });
 });

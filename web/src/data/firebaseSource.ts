@@ -4,7 +4,7 @@ import {
   createUserWithEmailAndPassword, getAuth, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile as updateAuthProfile,
 } from "firebase/auth";
 import {
-  addDoc, collection, doc, getDoc, getDocs, getFirestore, onSnapshot, orderBy, query, setDoc, updateDoc, where, documentId,
+  addDoc, Bytes, collection, doc, getDoc, getDocs, getFirestore, onSnapshot, orderBy, query, setDoc, updateDoc, where, documentId,
 } from "firebase/firestore";
 import { getFunctions, httpsCallable } from "firebase/functions";
 import type { DataSource, SignUpInput } from "./source";
@@ -167,6 +167,16 @@ export function createFirebaseSource(): DataSource {
 
     watchNight(date, cb) {
       return onSnapshot(query(collection(db, "bookings"), where("serviceDate", "==", date)), (s) => cb(s.docs.map((d) => d.data() as Booking)));
+    },
+
+    async ownerCompleteWithPhoto(bookingId: string, photo: string) {
+      await call("ownerSetStatus", { bookingId, status: "completed", photo });
+    },
+
+    async getPickupPhoto(bookingId: string) {
+      const s = await getDoc(doc(db, "pickupPhotos", bookingId));
+      const bytes = s.exists() ? (s.get("jpeg") as Bytes | undefined) : undefined;
+      return bytes ? `data:image/jpeg;base64,${bytes.toBase64()}` : null;
     },
 
     async ownerSetStatus(bookingId: string, status: BookingStatus, note?: string) {

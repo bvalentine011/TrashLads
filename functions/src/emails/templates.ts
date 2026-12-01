@@ -2,12 +2,14 @@
  * Email content for Trash Lads. Pure functions: no network, no Firestore, so they're easy to test.
  * Every value from a user (names, unit labels, notes) is HTML-escaped before it goes in.
  */
-import { EMAIL, PRICING, SCHEDULE, SITE } from "../config";
+import { EMAIL, PHOTOS, PRICING, SCHEDULE, SITE } from "../config";
 
 export interface EmailContent {
   subject: string;
   html: string;
   text: string;
+  /** Inline images, referenced in the HTML as cid:<contentId>. */
+  attachments?: { filename: string; contentBase64: string; contentId: string }[];
 }
 
 const C = {
@@ -196,4 +198,64 @@ ${button("View my pickups", `${SITE.url}/pickups`)}
   ].join("\n");
 
   return { subject: `You're booked for ${date}`, html, text };
+}
+
+export interface PickedUpInput {
+  name?: string;
+  bookingId: string;
+  serviceDate: string;
+  propertyName: string;
+  buildingLabel: string;
+  unitLabel: string;
+  bagCount: number;
+  /** When the stop was completed (ISO). */
+  completedAt: string;
+  photoJpeg?: Buffer;
+}
+
+/** "2026-12-03T01:42:00Z" → "8:42 PM" Eastern */
+export function easternTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: SCHEDULE.timeZone });
+}
+
+export function pickedUpEmail(b: PickedUpInput): EmailContent {
+  const who = firstName(b.name);
+  const date = longDate(b.serviceDate);
+  const at = easternTime(b.completedAt);
+  const bags = `${b.bagCount} bag${b.bagCount === 1 ? "" : "s"}`;
+  const where = [b.buildingLabel && `Building ${b.buildingLabel}`, b.unitLabel && `Unit ${b.unitLabel}`].filter(Boolean).join(", ");
+  const place = `${b.propertyName}${where ? `, ${where}` : ""}`;
+  const ref = b.bookingId.slice(0, 8).toUpperCase();
+  const cid = "pickup-photo";
+
+  const photoBlock = b.photoJpeg
+    ? `<img src="cid:${cid}" width="504" alt="Photo of your doorstep after pickup" style="display:block;width:100%;max-width:504px;height:auto;border-radius:12px;margin:0 0 8px;">
+<div style="font-size:13px;color:${C.muted};margin-bottom:20px;">Taken at ${escapeHtml(at)}. You can also see it in My pickups for ${PHOTOS.retentionDays} days.</div>`
+    : "";
+
+  const html = frame(
+    `Picked up at ${at}. Here's your photo.`,
+    `<h1 style="margin:0 0 10px;font-size:26px;line-height:1.2;color:${C.forest};">Your trash is gone, ${escapeHtml(who)}.</h1>
+<p style="margin:0 0 20px;">We picked up ${escapeHtml(bags)} from ${escapeHtml(place)} at ${escapeHtml(at)} on ${escapeHtml(date)}.</p>
+${photoBlock}
+${button("Book your next pickup", `${SITE.url}/book`)}
+<p style="margin:18px 0 0;color:${C.muted};font-size:14px;">Something not right? Let us know from the <a href="${SITE.url}/help" style="color:${C.moss};">help page</a> and mention booking ref ${escapeHtml(ref)}.</p>`,
+  );
+
+  const text = [
+    `Your trash is gone, ${who}.`,
+    "",
+    `We picked up ${bags} from ${place} at ${at} on ${date}.`,
+    b.photoJpeg ? `A photo of the pickup is attached, and in My pickups for ${PHOTOS.retentionDays} days: ${SITE.url}/pickups` : "",
+    "",
+    `Book your next pickup: ${SITE.url}/book`,
+    `Something not right? ${SITE.url}/help (booking ref ${ref})`,
+  ].filter((l, i, a) => !(l === "" && a[i - 1] === "")).join("\n");
+
+  return {
+    subject: `Picked up: ${date}`,
+    html,
+    text,
+    attachments: b.photoJpeg ? [{ filename: "pickup-photo.jpg", contentBase64: b.photoJpeg.toString("base64"), contentId: cid }] : undefined,
+  };
 }

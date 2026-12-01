@@ -66,6 +66,8 @@ export interface Booking {
   refundState: "none" | "pending" | "partial" | "full";
   disputed?: boolean;
   completedAt?: string;
+  /** Proof-of-pickup photo, required to complete a stop. The image itself is in pickupPhotos/{bookingId}. */
+  photo?: { takenAt: string; expiresAt: string; bytes: number };
   /** Owner's note, e.g. why a pickup was missed. */
   ownerNote?: string;
   createdAt: string;

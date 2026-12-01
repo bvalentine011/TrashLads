@@ -75,5 +75,11 @@ service cloud.firestore {
     match /unitNights/{key} { allow read, write: if false; }
     match /webhookEvents/{eventId} { allow read, write: if false; }
     match /emailLog/{key} { allow read, write: if false; }
+
+    // Proof-of-pickup photos: only that customer and the owner can see them; only the server writes them.
+    match /pickupPhotos/{bookingId} {
+      allow read: if isOwner() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow write: if false;
+    }
   }
 }

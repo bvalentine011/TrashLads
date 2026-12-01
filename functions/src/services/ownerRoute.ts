@@ -2,6 +2,7 @@ import { isIsoDate } from "../dates";
 import { AppError } from "../domain/errors";
 import type { Booking, BookingStatus } from "../domain/types";
 import type { Caller, Ctx } from "./context";
+import { decodePickupPhoto, photoExpiry } from "./photos";
 
 /**
  * What the owner can do to a paid booking on the route.
@@ -23,7 +24,7 @@ function requireOwner(caller: Caller): void {
 export async function ownerSetBookingStatus(
   ctx: Ctx,
   caller: Caller,
-  input: { bookingId?: unknown; status?: unknown; note?: unknown },
+  input: { bookingId?: unknown; status?: unknown; note?: unknown; photo?: unknown },
 ): Promise<Booking> {
   requireOwner(caller);
   if (typeof input.bookingId !== "string") throw new AppError("invalid-argument", "Missing booking.");
@@ -33,18 +34,49 @@ export async function ownerSetBookingStatus(
   const note = typeof input.note === "string" ? input.note.trim().slice(0, 500) : undefined;
   if (to === "missed" && !note) throw new AppError("invalid-argument", "Add a short note on why the pickup was missed.");
 
-  const nowIso = ctx.now().toISOString();
+  // A stop can only be completed with a photo of the pickup.
+  const photo = to === "completed" ? decodePickupPhoto(input.photo) : null;
+
+  const now = ctx.now();
+  const nowIso = now.toISOString();
   const patch: Partial<Booking> & Record<string, unknown> = { status: to, updatedAt: nowIso };
   if (to === "completed") patch.completedAt = nowIso;
   if (note) patch.ownerNote = note;
+
+  if (photo) {
+    const booking = await ctx.store.getBooking(input.bookingId);
+    if (!booking) throw new AppError("not-found", "Booking not found.");
+    if (!from.includes(booking.status)) {
+      throw new AppError("failed-precondition", `This pickup is ${booking.status.replace("_", " ")}, so it can't be marked completed.`);
+    }
+    const expiresAt = photoExpiry(now);
+    // Saved before the status changes, so a completed stop always has its photo.
+    await ctx.store.savePickupPhoto({ bookingId: booking.id, uid: booking.uid, jpeg: photo, takenAt: nowIso, expiresAt, takenBy: caller.uid });
+    patch.photo = { takenAt: nowIso, expiresAt, bytes: photo.length };
+  }
+
   const updated = await ctx.store.transitionBooking(input.bookingId, from, patch);
   if (!updated) {
+    if (photo) await ctx.store.deletePickupPhoto(input.bookingId);
     const current = await ctx.store.getBooking(input.bookingId);
     if (!current) throw new AppError("not-found", "Booking not found.");
     throw new AppError("failed-precondition", `This pickup is ${current.status.replace("_", " ")}, so it can't be marked ${to.replace("_", " ")}.`);
   }
-  await ctx.store.audit({ at: nowIso, actor: caller.uid, action: `owner-set-${to}`, bookingId: updated.id, detail: note ? { note } : undefined });
+  const detail = { ...(note ? { note } : {}), ...(photo ? { photoBytes: photo.length } : {}) };
+  await ctx.store.audit({ at: nowIso, actor: caller.uid, action: `owner-set-${to}`, bookingId: updated.id, detail: Object.keys(detail).length ? detail : undefined });
   return updated;
+}
+
+/** Daily cleanup: deletes proof-of-pickup photos past their retention period. */
+export async function purgeExpiredPhotos(ctx: Ctx): Promise<number> {
+  const nowIso = ctx.now().toISOString();
+  let total = 0;
+  for (let i = 0; i < 20; i++) {
+    const n = await ctx.store.deleteExpiredPhotos(nowIso, 200);
+    total += n;
+    if (n < 200) break;
+  }
+  return total;
 }
 
 /** Moves every confirmed pickup on a night onto the route. */

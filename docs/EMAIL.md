@@ -25,3 +25,15 @@ Trash Lads sends two emails through [Resend](https://resend.com):
 5. Run Actions → Deploy.
 
 Sender and reply-to are in `functions/src/config.ts` (`EMAIL`). Set `replyTo` to an inbox you read.
+
+## Picked-up email (with photo)
+
+When a stop is completed, `pickupCompletedEmail` sends "Picked up: <night>" to the customer with the
+proof-of-pickup photo shown inline (Resend attachment with `content_id`). Key: `pickedup:<bookingId>`.
+
+## Proof-of-pickup photos
+
+- A stop can only be marked completed with a photo (`ownerSetStatus` with `status: "completed"` and `photo`).
+- The app shrinks the photo to at most 1280 px and about 600 KB; the server accepts only JPEGs of 2–750 KB.
+- Stored in Firestore at `pickupPhotos/{bookingId}`; readable only by that customer and the owner.
+- `purgeOldPhotos` deletes them after `PHOTOS.retentionDays` (30) days, every night at 4 AM Eastern.

@@ -35,6 +35,8 @@ export interface DataSource {
   cancelBooking(id: string): Promise<{ canceled: boolean; reason?: string }>;
   requestRefund(bookingId: string, reason: string): Promise<void>;
   watchMyRefundRequests(cb: (r: RefundRequest[]) => void): Unsubscribe;
+  /** The proof-of-pickup photo as a data URL, or null once it has been deleted. Customer (own) or owner. */
+  getPickupPhoto(bookingId: string): Promise<string | null>;
 
   createSupportRequest(input: { bookingId?: string; category: SupportCategory; message: string }): Promise<string>;
   watchMySupport(cb: (r: SupportRequest[]) => void): Unsubscribe;
@@ -45,6 +47,8 @@ export interface DataSource {
   // Owner
   watchNight(date: string, cb: (b: Booking[]) => void): Unsubscribe;
   ownerSetStatus(bookingId: string, status: BookingStatus, note?: string): Promise<void>;
+  /** Completes a stop. A photo (JPEG data URL) is required. */
+  ownerCompleteWithPhoto(bookingId: string, photoDataUrl: string): Promise<void>;
   ownerStartNight(date: string): Promise<number>;
   watchRefundQueue(cb: (r: RefundRequest[]) => void): Unsubscribe;
   ownerReviewRefund(id: string, decision: "approve" | "deny", amountCents?: number, note?: string): Promise<void>;

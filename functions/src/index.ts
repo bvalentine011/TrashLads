@@ -11,7 +11,7 @@ import { FirestoreStore } from "./adapters/firestoreStore";
 import { assertKeyAllowed } from "./adapters/liveModeGuard";
 import { StripeGateway } from "./adapters/stripeGateway";
 import { resendSender } from "./adapters/resend";
-import { sendConfirmationIfNewlyConfirmed, sendWelcome, type EmailDeps } from "./services/emails";
+import { sendConfirmationIfNewlyConfirmed, sendPickedUpIfNewlyCompleted, sendWelcome, type EmailDeps } from "./services/emails";
 import type { Booking } from "./domain/types";
 import { ROLES } from "./config";
 import { AppError } from "./domain/errors";
@@ -21,7 +21,7 @@ import { cancelBooking, ownerRefund, requestRefundException, reviewRefundRequest
 import { createSaveCardSetup, listSavedCards, preparePaymentElement, removeSavedCard } from "./services/savedMethods";
 import { acceptRegistrationTerms } from "./services/terms";
 import { handleWebhookEvent } from "./services/webhook";
-import { ownerSetBookingStatus, ownerStartRoute } from "./services/ownerRoute";
+import { ownerSetBookingStatus, ownerStartRoute, purgeExpiredPhotos } from "./services/ownerRoute";
 
 const STRIPE_SECRET_KEY = defineSecret("STRIPE_SECRET_KEY");
 const STRIPE_WEBHOOK_SECRET = defineSecret("STRIPE_WEBHOOK_SECRET");
@@ -163,6 +163,10 @@ function emailDeps(): EmailDeps {
       const snap = await db.collection("properties").doc(id).get();
       return snap.exists ? (snap.data() as { name?: string; placementStartMinutes?: number }) : null;
     },
+    async photo(bookingId) {
+      const p = await new FirestoreStore(db).getPickupPhoto(bookingId);
+      return p?.jpeg ?? null;
+    },
     log: (msg, data) => logger.info(msg, data),
   };
 }
@@ -187,3 +191,21 @@ export const bookingConfirmedEmail = onDocumentUpdated(
     logger.info("confirmation email", { bookingId: event.params.bookingId, outcome });
   },
 );
+
+/** "Picked up" email with the proof-of-pickup photo, sent once when a stop is completed. */
+export const pickupCompletedEmail = onDocumentUpdated(
+  { document: "bookings/{bookingId}", region, secrets: [RESEND_API_KEY] },
+  async (event) => {
+    const before = event.data?.before.data() as Booking | undefined;
+    const after = event.data?.after.data() as Booking | undefined;
+    if (!after || after.status !== "completed" || before?.status === "completed") return;
+    const outcome = await sendPickedUpIfNewlyCompleted(emailDeps(), before, { ...after, id: event.params.bookingId });
+    logger.info("picked-up email", { bookingId: event.params.bookingId, outcome });
+  },
+);
+
+/** Deletes proof-of-pickup photos once they're past their retention period. */
+export const purgeOldPhotos = onSchedule({ region, secrets, schedule: "every day 04:00", timeZone: "America/New_York" }, async () => {
+  const deleted = await purgeExpiredPhotos(context().ctx);
+  if (deleted) logger.info("expired pickup photos deleted", { deleted });
+});

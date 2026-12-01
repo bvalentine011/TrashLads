@@ -20,6 +20,9 @@ export function resendSender(apiKey: string | undefined): ((msg: OutgoingEmail) 
         subject: msg.subject,
         html: msg.html,
         text: msg.text,
+        ...(msg.attachments?.length
+          ? { attachments: msg.attachments.map((a) => ({ filename: a.filename, content: a.contentBase64, content_id: a.contentId })) }
+          : {}),
         ...(EMAIL.replyTo ? { reply_to: EMAIL.replyTo } : {}),
       }),
       signal: AbortSignal.timeout(15_000),
