@@ -4,6 +4,12 @@ name: Deploy
 
 on:
   workflow_dispatch:
+    inputs:
+      what:
+        description: "What to deploy"
+        type: choice
+        options: [everything, website only]
+        default: everything
 
 concurrency: deploy
 permissions:
@@ -83,7 +89,7 @@ jobs:
           printf '%s' "${RESEND_API_KEY:-re_not_set_yet}" | npx -y firebase-tools@14 functions:secrets:set RESEND_API_KEY --data-file=- --project "$PROJECT" --non-interactive
 
       - name: Deploy
-        run: npx -y firebase-tools@14 deploy --project "$PROJECT" --non-interactive --force
+        run: npx -y firebase-tools@14 deploy ${{ inputs.what == 'website only' && '--only hosting' || '' }} --project "$PROJECT" --non-interactive --force
 
       - name: Let the website and Stripe reach the server functions
         # Owner's choice: keep the organization's domain-restricted sharing policy and turn
