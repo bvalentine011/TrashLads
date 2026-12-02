@@ -194,6 +194,18 @@ export function createDemoSource(): DataSource {
       emit();
       return { canceled: true };
     },
+    async rescheduleBooking(bid, serviceDate) {
+      await wait();
+      const b = bookings.get(bid);
+      if (!b || b.uid !== me().uid) throw new Error("Pickup not found.");
+      if (b.status !== "confirmed") throw new Error("Only booked pickups that haven't started can be rescheduled.");
+      if (!canCancel(b.serviceDate)) throw new Error("It's past 5 PM on your pickup day. Send a request from Help and we'll review it.");
+      if (b.serviceDate === serviceDate) throw new Error("Pick a different night.");
+      if (!bookableDates().some((d) => d.date === serviceDate && d.available)) throw new Error("That night isn't available. Choose another night.");
+      b.reschedules = [...(b.reschedules ?? []), { from: b.serviceDate, to: serviceDate, at: new Date().toISOString() }];
+      b.serviceDate = serviceDate;
+      emit();
+    },
     async requestRefund(bookingId, reason) {
       await wait();
       const b = bookings.get(bookingId);

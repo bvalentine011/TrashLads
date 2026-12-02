@@ -34,6 +34,8 @@ export interface DataSource {
   watchMyBookings(cb: (b: Booking[]) => void): Unsubscribe;
   watchBooking(id: string, cb: (b: Booking | null) => void): Unsubscribe;
   cancelBooking(id: string): Promise<{ canceled: boolean; reason?: string }>;
+  /** Moves a paid pickup to another night, before 5 PM on its pickup day. No extra charge. */
+  rescheduleBooking(id: string, serviceDate: string): Promise<void>;
   requestRefund(bookingId: string, reason: string): Promise<void>;
   watchMyRefundRequests(cb: (r: RefundRequest[]) => void): Unsubscribe;
   /** The proof-of-pickup photo as a data URL, or null once it has been deleted. Customer (own) or owner. */

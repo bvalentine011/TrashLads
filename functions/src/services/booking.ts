@@ -32,7 +32,7 @@ export interface CreateBookingPaymentResult {
   holdExpiresAt: string;
 }
 
-const DATE_MESSAGES: Record<ServiceDateProblem, string> = {
+export const DATE_MESSAGES: Record<ServiceDateProblem, string> = {
   invalid: "Choose a pickup date.",
   past: "That date has passed. Choose another night.",
   weekend: "Trash Lad picks up Monday to Friday only.",
@@ -190,6 +190,7 @@ export async function createBookingPayment(ctx: Ctx, caller: Caller, raw: unknow
         saveForFutureOnSession: !!booking.saveCardConsent,
         description: `Trash Lad pickup ${req.serviceDate}, ${req.bagCount} bag${req.bagCount > 1 ? "s" : ""}`,
         metadata: { bookingId, uid: caller.uid, serviceDate: req.serviceDate, bagCount: String(req.bagCount) },
+        receiptEmail: caller.email,
       },
       `pi-${bookingId}`,
     );

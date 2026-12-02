@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { PickupPhoto } from "../components/PickupPhoto";
 import { Bags, Dialog, shortRef, StatusBadge } from "../components/ui";
 import { useData, useLive } from "../data/DataContext";
-import { canCancel, clock, easternNow, formatDate, money, SCHEDULE } from "../data/rules";
+import { bookableDates, canCancel, clock, easternNow, formatDate, money, SCHEDULE, weekday } from "../data/rules";
 import type { Booking, RefundRequest } from "../data/types";
 
 type Tab = "upcoming" | "past" | "canceled";
@@ -17,6 +17,8 @@ export function Pickups() {
   const [cancelling, setCancelling] = useState<Booking | null>(null);
   const [asking, setAsking] = useState<Booking | null>(null);
   const [viewing, setViewing] = useState<Booking | null>(null);
+  const [moving, setMoving] = useState<Booking | null>(null);
+  const [moved, setMoved] = useState<string | null>(null);
 
   const today = easternNow().date;
   const groups: Record<Tab, Booking[]> = { upcoming: [], past: [], canceled: [] };
@@ -33,7 +35,8 @@ export function Pickups() {
       <div className="page-head">
         <div>
           <h1 className="page-title">My pickups</h1>
-          <p className="page-sub">Cancel before {clock(SCHEDULE.cancelCutoffMinutes)} on the pickup date for a full refund.</p>
+          <p className="page-sub">Cancel or reschedule before {clock(SCHEDULE.cancelCutoffMinutes)} on the pickup date. Cancelling refunds you in full; rescheduling is free.</p>
+          {moved && <p className="note" role="status" style={{ marginTop: ".6rem" }}>{moved}</p>}
         </div>
         <Link to="/book" className="btn btn-primary">Book a pickup</Link>
       </div>
@@ -87,7 +90,13 @@ export function Pickups() {
                     <button className="btn btn-dark btn-sm" onClick={() => setViewing(b)}>See pickup photo</button>
                   )}
                   {b.status === "confirmed" && canCancel(b.serviceDate) && (
+                    <button className="btn btn-outline btn-sm" onClick={() => setMoving(b)}>Reschedule</button>
+                  )}
+                  {b.status === "confirmed" && canCancel(b.serviceDate) && (
                     <button className="btn btn-danger btn-sm" onClick={() => setCancelling(b)}>Cancel pickup</button>
+                  )}
+                  {b.status === "confirmed" && !canCancel(b.serviceDate) && (
+                    <Link to="/help" className="btn btn-outline btn-sm">Need a different night?</Link>
                   )}
                   {b.paidAt && b.refundState !== "full" && !req && !(b.status === "confirmed" && canCancel(b.serviceDate)) && b.status !== "canceled" && (
                     <button className="btn btn-outline btn-sm" onClick={() => setAsking(b)}>Request a refund</button>
@@ -101,6 +110,7 @@ export function Pickups() {
 
       <CancelDialog booking={cancelling} onClose={() => setCancelling(null)} />
       <RefundDialog booking={asking} onClose={() => setAsking(null)} />
+      <RescheduleDialog booking={moving} onClose={() => setMoving(null)} onDone={(d) => { setMoving(null); setMoved(`Moved to ${formatDate(d)}. Same price, nothing extra to pay.`); }} />
       <Dialog open={!!viewing} onClose={() => setViewing(null)} title={viewing ? `Picked up ${formatDate(viewing.serviceDate)}` : ""}>
         {viewing && <PickupPhoto booking={viewing} />}
         <div className="row"><button className="btn btn-outline" onClick={() => setViewing(null)}>Close</button></div>
@@ -170,6 +180,57 @@ function RefundDialog({ booking, onClose }: { booking: Booking | null; onClose: 
       <div className="row">
         <button className="btn btn-primary" onClick={go} disabled={busy}>{busy ? "Sending…" : "Send request"}</button>
         <button className="btn btn-outline" onClick={onClose}>Close</button>
+      </div>
+    </Dialog>
+  );
+}
+
+const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+
+/** Terms, Section 6: reschedule before the cutoff on the pickup day, free, subject to availability. */
+function RescheduleDialog({ booking, onClose, onDone }: { booking: Booking | null; onClose: () => void; onDone: (date: string) => void }) {
+  const { data } = useData();
+  const [date, setDate] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => { setDate(null); setError(null); }, [booking?.id]);
+  const dates = bookableDates().filter((d) => d.date !== booking?.serviceDate);
+
+  async function go() {
+    if (!booking || !date) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await data.rescheduleBooking(booking.id, date);
+      onDone(date);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog open={!!booking} onClose={onClose} title="Pick a new night">
+      {booking && <p className="muted">Now booked for {formatDate(booking.serviceDate)}. Moving it is free.</p>}
+      <div className="dates" role="radiogroup" aria-label="New pickup night">
+        {DOW.map((d) => <span key={d} className="dow" aria-hidden>{d}</span>)}
+        {dates.map((d) => (
+          <button
+            type="button" key={d.date} role="radio" aria-checked={date === d.date} disabled={!d.available}
+            aria-label={`${formatDate(d.date)}${d.isToday ? ", today" : ""}${d.reason ? `, ${d.reason}` : ""}`}
+            className="date" style={{ gridColumnStart: weekday(d.date) }} onClick={() => setDate(d.date)}
+          >
+            <span className="d-main">{formatDate(d.date, "short")}</span>
+            {d.isToday && d.available && <span className="d-sub">Today</span>}
+            {d.reason && <span className="d-sub">{d.reason}</span>}
+          </button>
+        ))}
+      </div>
+      {error && <p className="alert" role="alert">{error}</p>}
+      <div className="row" style={{ marginTop: "1rem" }}>
+        <button className="btn btn-dark" disabled={!date || busy} onClick={go}>{busy ? "Moving…" : date ? `Move to ${formatDate(date, "short")}` : "Choose a night"}</button>
+        <button className="btn btn-outline" disabled={busy} onClick={onClose}>Keep current night</button>
       </div>
     </Dialog>
   );

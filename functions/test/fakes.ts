@@ -59,6 +59,25 @@ export class MemoryStore implements Store {
 
   async listBookingsForDate(d: string) { return clone([...this.bookings.values()].filter((b) => b.serviceDate === d)); }
 
+  async moveBooking(id: string, uid: string, newDate: string, limits: { maxStops: number; maxBags: number }, nowIso: string) {
+    const b = this.bookings.get(id);
+    if (!b || b.uid !== uid) throw new AppError("not-found", "Pickup not found.");
+    if (b.status !== "confirmed") throw new AppError("failed-precondition", "not reschedulable", "not-reschedulable");
+    if (b.serviceDate === newDate) throw new AppError("invalid-argument", "same", "same-date");
+    const moved = { ...b, serviceDate: newDate };
+    if (this.unitNights.has(this.unitKey(moved))) throw new AppError("already-exists", "unit", "unit-already-booked");
+    const n = this.nights.get(newDate) ?? { stops: 0, bags: 0 };
+    if (n.stops + 1 > limits.maxStops || n.bags + b.bagCount > limits.maxBags) throw new AppError("resource-exhausted", "full", "night-full");
+    const old = this.nights.get(b.serviceDate)!;
+    this.nights.set(b.serviceDate, { stops: old.stops - 1, bags: old.bags - b.bagCount });
+    if (this.unitNights.get(this.unitKey(b)) === b.id) this.unitNights.delete(this.unitKey(b));
+    this.nights.set(newDate, { stops: n.stops + 1, bags: n.bags + b.bagCount });
+    this.unitNights.set(this.unitKey(moved), b.id);
+    const next: Booking = { ...moved, reschedules: [...(b.reschedules ?? []), { from: b.serviceDate, to: newDate, at: nowIso }], updatedAt: nowIso };
+    this.bookings.set(id, next);
+    return clone(next);
+  }
+
   async transitionBooking(id: string, from: BookingStatus[], patch: Partial<Booking>) {
     const cur = this.bookings.get(id);
     if (!cur || !from.includes(cur.status)) return null;

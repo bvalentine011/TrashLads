@@ -184,6 +184,9 @@ export function createFirebaseSource(): DataSource {
     },
 
     cancelBooking: (id) => call("cancelMyBooking", { bookingId: id }),
+    async rescheduleBooking(id: string, serviceDate: string) {
+      await call("rescheduleMyPickup", { bookingId: id, serviceDate });
+    },
     requestRefund: async (bookingId, reason) => {
       await call("requestRefund", { bookingId, reason });
     },

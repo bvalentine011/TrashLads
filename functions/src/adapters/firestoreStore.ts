@@ -120,6 +120,36 @@ export class FirestoreStore implements Store {
     if (unitSnapBookingId === b.id) tx.delete(this.unitNights().doc(unitKey(b)));
   }
 
+  async moveBooking(bookingId: string, uid: string, newDate: string, limits: { maxStops: number; maxBags: number }, nowIso: string): Promise<Booking> {
+    return this.db.runTransaction(async (tx) => {
+      const ref = this.bookings().doc(bookingId);
+      const snap = await tx.get(ref);
+      const b = snap.exists ? (snap.data() as Booking) : null;
+      if (!b || b.uid !== uid) throw new AppError("not-found", "Pickup not found.");
+      if (b.status !== "confirmed") throw new AppError("failed-precondition", "Only booked pickups that haven't started can be rescheduled.", "not-reschedulable");
+      if (b.serviceDate === newDate) throw new AppError("invalid-argument", "Pick a different night.", "same-date");
+      const moved: Booking = { ...b, serviceDate: newDate };
+      const [oldNight, oldUnit, newNight, newUnit] = await Promise.all([
+        tx.get(this.nights().doc(b.serviceDate)),
+        tx.get(this.unitNights().doc(unitKey(b))),
+        tx.get(this.nights().doc(newDate)),
+        tx.get(this.unitNights().doc(unitKey(moved))),
+      ]);
+      if (newUnit.exists) throw new AppError("already-exists", "You already have a pickup booked for this unit that night. Check My pickups.", "unit-already-booked");
+      const stops = (newNight.get("stops") as number | undefined) ?? 0;
+      const bags = (newNight.get("bags") as number | undefined) ?? 0;
+      if (stops + 1 > limits.maxStops || bags + b.bagCount > limits.maxBags) {
+        throw new AppError("resource-exhausted", "That night is full. Choose another night.", "night-full");
+      }
+      this.release(tx, b, oldUnit.get("bookingId"), oldNight.get("stops") ?? 0, oldNight.get("bags") ?? 0);
+      tx.set(this.nights().doc(newDate), { stops: stops + 1, bags: bags + b.bagCount, updatedAt: nowIso }, { merge: true });
+      tx.set(this.unitNights().doc(unitKey(moved)), { bookingId: b.id, uid: b.uid });
+      const next: Booking = { ...moved, reschedules: [...(b.reschedules ?? []), { from: b.serviceDate, to: newDate, at: nowIso }], updatedAt: nowIso };
+      tx.set(ref, next);
+      return next;
+    });
+  }
+
   async transitionBooking(id: string, from: BookingStatus[], patch: Partial<Booking>): Promise<Booking | null> {
     return this.db.runTransaction(async (tx) => {
       const ref = this.bookings().doc(id);

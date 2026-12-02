@@ -76,6 +76,8 @@ export class StripeGateway implements PaymentGateway {
         ...(input.paymentMethodId ? { payment_method: input.paymentMethodId } : {}),
         description: input.description,
         metadata: input.metadata,
+        // Stripe's own receipt, sent on every successful payment whatever the customer's email settings.
+        ...(input.receiptEmail ? { receipt_email: input.receiptEmail } : {}),
       },
       { idempotencyKey },
     );

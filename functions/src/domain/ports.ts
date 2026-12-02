@@ -64,6 +64,11 @@ export interface Store {
   /** Lets Stripe's retry process the event again after a failure. */
   releaseEvent(eventId: string): Promise<void>;
 
+  /**
+   * Moves a confirmed booking to another night in one transaction: frees its spot on the old night
+   * and takes one on the new night (if there's room and the account hasn't booked that unit then).
+   */
+  moveBooking(bookingId: string, uid: string, newDate: string, limits: { maxStops: number; maxBags: number }, nowIso: string): Promise<Booking>;
   /** Proof-of-pickup photos, one per booking (a retake replaces it). */
   savePickupPhoto(photo: PickupPhoto): Promise<void>;
   getPickupPhoto(bookingId: string): Promise<PickupPhoto | null>;
@@ -94,6 +99,8 @@ export interface CreatePaymentIntentInput {
   paymentMethodId?: string;
   description: string;
   metadata: Record<string, string>;
+  /** Stripe emails its payment receipt here (live mode). Terms, Section 4. */
+  receiptEmail?: string;
 }
 
 export interface GatewayPaymentIntent {
