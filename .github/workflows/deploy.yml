@@ -103,6 +103,13 @@ jobs:
             echo "reachable: $fn"
           done
 
+      - name: Delete old copies of the secret keys
+        # Each deploy stores a new copy of each key; Google charges for copies past the first 6.
+        # This removes the copies no deployed function uses any more. Owner approved, Dec 1 2026.
+        if: ${{ inputs.what != 'website only' }}
+        continue-on-error: true
+        run: npx -y firebase-tools@14 functions:secrets:prune --force --project "$PROJECT" --non-interactive
+
       - name: Show the addresses
         run: |
           echo "### Deployed" >> "$GITHUB_STEP_SUMMARY"
