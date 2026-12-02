@@ -29,7 +29,7 @@ Payments run in **Stripe test mode** only. The server refuses a live key until e
    - that the community exists, is approved and is enabled
    - the date: weeknight, not a holiday, within 3 weeks, and same-day only before 8 PM Eastern
    - 1 to 3 bags, the unit format, the phone number and the email
-   - the night's capacity (25 stops, 60 bags) and one booking per unit per night, checked in a single Firestore transaction
+   - the night's capacity (300 stops, 900 bags) and one booking per account, unit and night, checked in a single Firestore transaction
    - the price, computed by the server, which ignores any price the client sends
 
    It then holds the slot for 30 minutes and creates a PaymentIntent for the server's amount. `setup_future_usage: on_session` is set only if the resident consented to saving the card.

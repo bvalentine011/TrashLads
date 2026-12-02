@@ -4,7 +4,7 @@
  * clear error at checkout, never a wrong charge. Keep them in step anyway.
  */
 export const PRICING = { baseFeeCents: 800, perBagCents: 300, bagCounts: [1, 2, 3] as const };
-export const CAPACITY = { maxStopsPerNight: 25, maxBagsPerNight: 60 };
+export const CAPACITY = { maxStopsPerNight: 300, maxBagsPerNight: 900 };
 export const SCHEDULE = {
   windowStartMinutes: 18 * 60,
   windowEndMinutes: 23 * 60,

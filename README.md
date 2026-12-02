@@ -84,7 +84,7 @@ The server's copy of these rules is `functions/src/config.ts`. The web app shows
 
 - **Price:** $8 per pickup plus $3 a bag, 1 to 3 bags ($11, $14, $17), before any tax. Tax is off until you decide on it.
 - **Schedule:** weeknights only. Same-day booking closes at 8 PM Eastern, and residents can book up to 3 weeks ahead. Holidays are listed in `closedDates`.
-- **Capacity:** 25 stops and 60 bags a night, and one booking per unit per night.
+- **Capacity:** 300 bookings a night (bags capped at 900, so stops are the real limit), and one booking per account, unit and night.
 - **Cancellation:** before 5 PM on the pickup date gives a full automatic refund. After that, the resident can request a refund for the owner to review.
 
 ## Before taking real payments

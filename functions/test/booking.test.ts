@@ -70,11 +70,12 @@ describe("createBookingPayment: server-side checks", () => {
     expect(store.nights.get("2026-11-24")!.stops).toBe(CAPACITY.maxStopsPerNight);
   });
 
-  it("enforces bag capacity per night", async () => {
+  it("closes a night once it reaches its booking limit", async () => {
     const { ctx, store } = setup();
-    for (let i = 0; i < 20; i++) {
+    expect(CAPACITY.maxStopsPerNight).toBe(300);
+    for (let i = 0; i < CAPACITY.maxStopsPerNight; i++) {
       const u = addUser(store, `u_${i}`, true);
-      await createBookingPayment(ctx, u, bookingRequest({ unitLabel: `${100 + i}`, bagCount: 3 }));
+      await createBookingPayment(ctx, u, bookingRequest({ unitLabel: `${1000 + i}`, bagCount: 3 }));
     }
     const late = addUser(store, "u_late", true);
     await expect(createBookingPayment(ctx, late, bookingRequest({ unitLabel: "500", bagCount: 1 }))).rejects.toMatchObject({ reason: "night-full" });

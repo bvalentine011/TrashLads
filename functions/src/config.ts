@@ -16,8 +16,8 @@ export const PRICING = {
 } as const;
 
 export const CAPACITY = {
-  maxStopsPerNight: 25,
-  maxBagsPerNight: 60,
+  maxStopsPerNight: 300,
+  maxBagsPerNight: 900, // 300 stops × up to 3 bags, so stops are the only real limit
 } as const;
 
 export const SCHEDULE = {
