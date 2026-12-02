@@ -333,3 +333,23 @@ dialog::backdrop { background: rgb(16 42 38 / .55); }
 .switch:focus-visible { outline: 3px solid var(--hivis); outline-offset: 2px; }
 .switch:disabled { opacity: .6; cursor: progress; }
 @media (prefers-reduced-motion: reduce) { .switch, .switch::after { transition: none; } }
+
+/* Owner: customer directory */
+.cust-group { display: grid; gap: .35rem; }
+.cust-letter { font-size: .95rem; font-weight: 800; color: var(--moss); margin: 0 0 0 .2rem; }
+.cust-list { list-style: none; margin: 0; padding: 0; overflow: hidden; }
+.cust-list li + li { border-top: 1px solid var(--line); }
+.cust summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .8rem 1rem; cursor: pointer; }
+.cust summary::-webkit-details-marker { display: none; }
+.cust summary:focus-visible { outline: 3px solid var(--hivis); outline-offset: -3px; }
+.cust[open] summary { background: var(--paper); }
+.cust-main { display: grid; gap: .1rem; min-width: 0; }
+.cust-name { color: var(--forest); font-size: 1.02rem; overflow-wrap: anywhere; }
+.cust-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cust-count { flex: none; }
+.cust-detail { margin: 0; padding: .4rem 1rem .2rem; display: grid; gap: .45rem; }
+.cust-detail div { display: grid; grid-template-columns: 6.5rem 1fr; gap: .5rem; }
+.cust-detail dt { color: var(--moss); font-size: .88rem; }
+.cust-detail dd { margin: 0; overflow-wrap: anywhere; }
+.cust-detail a { color: var(--forest); font-weight: 700; }
+.cust-actions { padding: .5rem 1rem 1rem; }

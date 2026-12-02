@@ -1,6 +1,7 @@
 import { addDays, bookableDates, CAPACITY, canCancel, easternNow, PRICING, TERMS, totalFor } from "./rules";
 import type { DataSource, PropertyInput, SignUpInput } from "./source";
 import { checkCommunity, slugFor } from "./communities";
+import { buildCustomerList } from "./customers";
 import type { Booking, BookingDraft, BookingStatus, NightTotals, Property, RefundRequest, SessionUser, SupportRequest, Unsubscribe } from "./types";
 
 /**
@@ -310,6 +311,20 @@ export function createDemoSource(): DataSource {
       refunds.set(r.id, r);
       refundBooking(b, amt);
       emit();
+    },
+    async ownerListCustomers() {
+      owner();
+      await wait();
+      const extra = [
+        { uid: "demo-a", name: "Alicia Moreno", email: "alicia@example.com", phone: "5550100201", defaultPropertyId: "sample-commons", defaultBuildingLabel: "Building A", defaultUnitLabel: "112" },
+        { uid: "demo-b", name: "Devon Price", email: "devon@example.com", phone: "5550100202", defaultPropertyId: "example-lofts", defaultBuildingLabel: "North", defaultUnitLabel: "3C" },
+        { uid: "demo-c", name: "Marcus Bell", email: "marcus@example.com", phone: "5550100203" },
+      ];
+      const fromSession = [...users.values()].map((u) => ({
+        uid: u.uid, name: u.name, email: u.email, phone: u.phone,
+        defaultPropertyId: u.defaults?.propertyId, defaultBuildingLabel: u.defaults?.buildingLabel, defaultUnitLabel: u.defaults?.unitLabel,
+      }));
+      return buildCustomerList([...fromSession, ...extra], [...bookings.values()], Object.fromEntries(PROPERTIES.map((p) => [p.id, p.name])), [OWNER.uid]);
     },
     async ownerListProperties() {
       owner();

@@ -121,3 +121,18 @@ export interface NightTotals {
 }
 
 export type Unsubscribe = () => void;
+
+/** Owner: one row in the customer directory. */
+export interface CustomerSummary {
+  uid: string;
+  name: string;
+  email: string;
+  phone?: string;
+  /** Saved pickup spot from Account, if any. */
+  communityName?: string;
+  buildingLabel?: string;
+  unitLabel?: string;
+  /** Paid bookings (confirmed, on route, completed, missed or canceled after paying). */
+  bookings: number;
+  lastPickupDate?: string;
+}

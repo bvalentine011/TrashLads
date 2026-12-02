@@ -1,4 +1,5 @@
 import type {
+  CustomerSummary,
   Booking, BookingDraft, BookingStatus, NightTotals, Property, RefundRequest, SessionUser, SupportCategory, SupportRequest, SupportStatus, Unsubscribe,
 } from "./types";
 
@@ -54,6 +55,8 @@ export interface DataSource {
   ownerReviewRefund(id: string, decision: "approve" | "deny", amountCents?: number, note?: string): Promise<void>;
   ownerRefund(bookingId: string, reason: string, amountCents?: number): Promise<void>;
   watchSupportQueue(cb: (r: SupportRequest[]) => void): Unsubscribe;
+  /** Owner: everyone who has signed up (except owners), A–Z by name, with booking counts. */
+  ownerListCustomers(): Promise<CustomerSummary[]>;
   /** Owner: every community, including paused ones, sorted by name. */
   ownerListProperties(): Promise<Property[]>;
   /** Owner: add a community (no id) or update one. Returns its id. */

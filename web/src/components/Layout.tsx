@@ -1,7 +1,7 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useEffect } from "react";
 import { useData } from "../data/DataContext";
-import { CalendarIcon, BuildingIcon, HelpIcon, HomeIcon, ListIcon, RouteIcon, UserIcon } from "./ui";
+import { CalendarIcon, BuildingIcon, HelpIcon, HomeIcon, ListIcon, PeopleIcon, RouteIcon, UserIcon } from "./ui";
 
 export function Layout() {
   const { data, user } = useData();
@@ -13,6 +13,7 @@ export function Layout() {
   const links = user?.isOwner
     ? [
         { to: "/owner", label: "Route", Icon: RouteIcon },
+        { to: "/owner/customers", label: "Customers", Icon: PeopleIcon },
         { to: "/owner/communities", label: "Places", Icon: BuildingIcon },
         { to: "/owner/support", label: "Support", Icon: HelpIcon },
         { to: "/account", label: "Account", Icon: UserIcon },

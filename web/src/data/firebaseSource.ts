@@ -8,6 +8,7 @@ import {
 } from "firebase/firestore";
 import { getFunctions, httpsCallable } from "firebase/functions";
 import { checkCommunity, slugFor } from "./communities";
+import { buildCustomerList } from "./customers";
 import type { DataSource, PropertyInput, SignUpInput } from "./source";
 import type { Booking, BookingStatus, NightTotals, Property, RefundRequest, SupportCategory, SupportRequest, SupportStatus } from "./types";
 
@@ -112,6 +113,21 @@ export function createFirebaseSource(): DataSource {
         data.emailPrefs = { bookingConfirmations: patch.emailPrefs.bookingConfirmations, pickupPhotos: patch.emailPrefs.pickupPhotos };
       }
       await setDoc(doc(db, "users", uid()), data, { merge: true });
+    },
+
+    async ownerListCustomers() {
+      const [users, bookings, props] = await Promise.all([
+        getDocs(collection(db, "users")),
+        getDocs(collection(db, "bookings")),
+        getDocs(collection(db, "properties")),
+      ]);
+      const names = Object.fromEntries(props.docs.map((d) => [d.id, String(d.get("name") ?? "")]));
+      return buildCustomerList(
+        users.docs.map((d) => ({ uid: d.id, ...d.data() })),
+        bookings.docs.map((d) => d.data() as Booking),
+        names,
+        [uid()],
+      );
     },
 
     async ownerListProperties() {
