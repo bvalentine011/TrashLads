@@ -25,7 +25,8 @@ service cloud.firestore {
     }
 
     match /properties/{propertyId} {
-      allow read: if signedIn();
+      // Active communities are public, so the booking page can list them before (or without) sign-in.
+      allow read: if isOwner() || (resource.data.enabled == true && resource.data.approved == true);
       allow write: if isOwner();
     }
 

@@ -107,7 +107,7 @@ export function createFirebaseSource(): DataSource {
     },
 
     async listProperties() {
-      const snap = await getDocs(query(collection(db, "properties"), where("enabled", "==", true)));
+      const snap = await getDocs(query(collection(db, "properties"), where("enabled", "==", true), where("approved", "==", true)));
       return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Property).filter((p) => p.approved).sort((a, b) => a.name.localeCompare(b.name));
     },
 
