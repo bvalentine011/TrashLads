@@ -77,6 +77,8 @@ jobs:
             firebasehosting.googleapis.com identitytoolkit.googleapis.com iamcredentials.googleapis.com
 
       - name: Store the Stripe and email keys in Google Secret Manager
+        # Website-only deploys leave the keys alone, so the newest copy is always the one the functions use.
+        if: ${{ inputs.what != 'website only' }}
         env:
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
           STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
@@ -104,11 +106,22 @@ jobs:
           done
 
       - name: Delete old copies of the secret keys
-        # Each deploy stores a new copy of each key; Google charges for copies past the first 6.
-        # This removes the copies no deployed function uses any more. Owner approved, Dec 1 2026.
+        # Each deploy stores a new copy of each key, and the functions just deployed use that newest copy.
+        # Google charges for copies past the first 6, so every older copy is destroyed. Owner approved, Dec 1 2026.
         if: ${{ inputs.what != 'website only' }}
         continue-on-error: true
-        run: npx -y firebase-tools@14 functions:secrets:prune --force --project "$PROJECT" --non-interactive
+        run: |
+          for s in STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET RESEND_API_KEY; do
+            latest=$(gcloud secrets versions list "$s" --project "$PROJECT" --filter='state=ENABLED' --sort-by='~createTime' --limit=1 --format='value(name.basename())')
+            [ -n "$latest" ] || continue
+            n=0
+            for v in $(gcloud secrets versions list "$s" --project "$PROJECT" --filter='state=ENABLED' --format='value(name.basename())'); do
+              if [ "$v" != "$latest" ]; then
+                gcloud secrets versions destroy "$v" --secret "$s" --project "$PROJECT" --quiet >/dev/null && n=$((n+1))
+              fi
+            done
+            echo "$s: kept copy $latest, deleted $n older copies"
+          done
 
       - name: Show the addresses
         run: |
