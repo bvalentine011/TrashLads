@@ -25,7 +25,7 @@ export interface DataSource {
   signOut(): Promise<void>;
   sendPasswordReset(email: string): Promise<void>;
   acceptRegistrationTerms(version: string): Promise<void>;
-  updateProfile(patch: { name?: string; phone?: string; defaults?: SessionUser["defaults"] }): Promise<void>;
+  updateProfile(patch: { name?: string; phone?: string; defaults?: SessionUser["defaults"]; emailPrefs?: SessionUser["emailPrefs"] }): Promise<void>;
 
   listProperties(): Promise<Property[]>;
   nightTotals(dates: string[]): Promise<Record<string, NightTotals>>;

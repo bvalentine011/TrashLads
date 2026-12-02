@@ -20,7 +20,13 @@ service cloud.firestore {
     function onlyProfileFields() {
       return request.resource.data.diff(resource == null ? {} : resource.data)
         .affectedKeys()
-        .hasOnly(['name', 'phone', 'email', 'defaultPropertyId', 'defaultBuildingLabel', 'defaultUnitLabel', 'defaultInstructions']);
+        .hasOnly(['name', 'phone', 'email', 'defaultPropertyId', 'defaultBuildingLabel', 'defaultUnitLabel', 'defaultInstructions', 'emailPrefs'])
+        && (!('emailPrefs' in request.resource.data) || validEmailPrefs(request.resource.data.emailPrefs));
+    }
+    function validEmailPrefs(p) {
+      return p is map && p.keys().hasOnly(['bookingConfirmations', 'pickupPhotos'])
+        && (!('bookingConfirmations' in p) || p.bookingConfirmations is bool)
+        && (!('pickupPhotos' in p) || p.pickupPhotos is bool);
     }
 
     match /users/{uid} {

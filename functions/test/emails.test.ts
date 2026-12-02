@@ -21,6 +21,7 @@ function deps(over: Partial<EmailDeps> = {}) {
     },
     authUser: async (uid) => (uid === "u1" ? { email: "sam@example.com", name: "Sam Rivera" } : null),
     property: async () => ({ name: "Sample Commons", placementStartMinutes: 1050 }),
+    emailPrefs: async () => ({}),
     photo: async (id) => (id === "abcdef1234567890" ? Buffer.from([0xff, 0xd8, 0xff, 1, 2, 3]) : null),
     log: () => {},
     ...over,
@@ -140,5 +141,28 @@ describe("picked-up email", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0].attachments?.[0].contentId).toBe("pickup-photo");
     expect(sent[0].to).toBe("sam@example.com");
+  });
+});
+
+describe("notification settings", () => {
+  it("skips confirmation and picked-up emails the customer turned off", async () => {
+    const { d, sent } = deps({ emailPrefs: async () => ({ bookingConfirmations: false, pickupPhotos: false }) });
+    expect(await sendConfirmationIfNewlyConfirmed(d, { status: "pending_payment" }, booking())).toBe("turned_off");
+    const done = booking({ status: "completed", completedAt: "2026-12-04T01:42:00Z" } as Partial<Booking>);
+    expect(await sendPickedUpIfNewlyCompleted(d, { status: "in_progress" }, done)).toBe("turned_off");
+    expect(sent).toHaveLength(0);
+  });
+
+  it("turning one off leaves the other on", async () => {
+    const { d, sent } = deps({ emailPrefs: async () => ({ bookingConfirmations: false }) });
+    expect(await sendConfirmationIfNewlyConfirmed(d, { status: "pending_payment" }, booking())).toBe("turned_off");
+    const done = booking({ status: "completed", completedAt: "2026-12-04T01:42:00Z" } as Partial<Booking>);
+    expect(await sendPickedUpIfNewlyCompleted(d, { status: "in_progress" }, done)).toBe("sent");
+    expect(sent).toHaveLength(1);
+  });
+
+  it("still sends the welcome email", async () => {
+    const { d } = deps({ emailPrefs: async () => ({ bookingConfirmations: false, pickupPhotos: false }) });
+    expect(await sendWelcome(d, "u1")).toBe("sent");
   });
 });

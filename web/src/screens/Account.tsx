@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useData } from "../data/DataContext";
-import type { Property } from "../data/types";
+import type { EmailPrefs, Property } from "../data/types";
 import { api } from "../payments/api";
 import { SavedCards } from "../payments/SavedCards";
 
@@ -82,6 +82,8 @@ export function Account() {
         <div><button className="btn btn-dark" disabled={busy}>{busy ? "Saving…" : "Save changes"}</button></div>
       </form>
 
+      {!user?.isOwner && <Notifications />}
+
       {!user?.isOwner && (
         data.mode === "live" ? (
           <div className="card pad"><SavedCards consent={consent} /></div>
@@ -93,5 +95,68 @@ export function Account() {
         )
       )}
     </div>
+  );
+}
+
+const NOTIFY: { key: keyof EmailPrefs; title: string; detail: string }[] = [
+  { key: "bookingConfirmations", title: "Booking confirmed", detail: "Your pickup night, bags-out time and receipt, right after you pay." },
+  { key: "pickupPhotos", title: "Trash picked up", detail: "A note with the photo of your doorstep once we've collected your bags." },
+];
+
+/** Account → Notifications: customers choose which emails they get. Each switch saves right away. */
+function Notifications() {
+  const { data, user } = useData();
+  const current: EmailPrefs = { bookingConfirmations: user?.emailPrefs?.bookingConfirmations !== false, pickupPhotos: user?.emailPrefs?.pickupPhotos !== false };
+  const [prefs, setPrefs] = useState<EmailPrefs>(current);
+  const [saving, setSaving] = useState<keyof EmailPrefs | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  useEffect(() => setPrefs(current), [current.bookingConfirmations, current.pickupPhotos]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function flip(key: keyof EmailPrefs, on: boolean) {
+    const next = { ...prefs, [key]: on };
+    setPrefs(next);
+    setSaving(key);
+    setMsg(null);
+    try {
+      await data.updateProfile({ emailPrefs: next });
+      setMsg({ ok: true, text: `${NOTIFY.find((n) => n.key === key)!.title} emails turned ${on ? "on" : "off"}.` });
+    } catch (err) {
+      setPrefs(prefs);
+      setMsg({ ok: false, text: (err as Error).message });
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  return (
+    <section className="card pad stack" aria-labelledby="notify-h">
+      <div>
+        <h2 id="notify-h" className="sec-title">Notifications</h2>
+        <p className="muted small" style={{ marginTop: ".25rem" }}>Emails go to {user?.email}.</p>
+      </div>
+      <ul className="toggles">
+        {NOTIFY.map((n) => (
+          <li key={n.key}>
+            <label className="toggle-row">
+              <span className="toggle-text">
+                <strong>{n.title}</strong>
+                <span className="muted small">{n.detail}</span>
+              </span>
+              <input
+                type="checkbox"
+                role="switch"
+                className="switch"
+                checked={prefs[n.key]}
+                disabled={saving !== null}
+                aria-checked={prefs[n.key]}
+                onChange={(e) => flip(n.key, e.target.checked)}
+              />
+            </label>
+          </li>
+        ))}
+      </ul>
+      {msg && <p className={msg.ok ? "note" : "alert"} role="status">{msg.text}</p>}
+      <p className="muted small">Password resets and other account security emails are always sent.</p>
+    </section>
   );
 }

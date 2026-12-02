@@ -22,12 +22,14 @@ export interface EmailDeps {
   send: ((msg: OutgoingEmail) => Promise<{ id: string }>) | null;
   authUser(uid: string): Promise<{ email?: string; emailVerified?: boolean; name?: string } | null>;
   property(id: string): Promise<{ name?: string; placementStartMinutes?: number } | null>;
+  /** The customer's email settings (Account → Notifications). Missing means on. */
+  emailPrefs(uid: string): Promise<{ bookingConfirmations?: boolean; pickupPhotos?: boolean }>;
   /** The proof-of-pickup JPEG, if there is one. */
   photo(bookingId: string): Promise<Buffer | null>;
   log(msg: string, data?: Record<string, unknown>): void;
 }
 
-export type EmailOutcome = "sent" | "duplicate" | "no_recipient" | "not_configured" | "failed";
+export type EmailOutcome = "sent" | "duplicate" | "no_recipient" | "not_configured" | "failed" | "turned_off";
 
 async function deliver(deps: EmailDeps, key: string, kind: string, to: string | undefined, content: EmailContent): Promise<EmailOutcome> {
   if (!to) {
@@ -63,6 +65,7 @@ export async function sendConfirmationIfNewlyConfirmed(
   after: Booking,
 ): Promise<EmailOutcome | "not_applicable"> {
   if (after.status !== "confirmed" || before?.status === "confirmed") return "not_applicable";
+  if ((await deps.emailPrefs(after.uid)).bookingConfirmations === false) return "turned_off";
   const [user, property] = await Promise.all([deps.authUser(after.uid), deps.property(after.propertyId)]);
   const content = confirmationEmail({
     name: after.contact?.name || user?.name,
@@ -86,6 +89,7 @@ export async function sendPickedUpIfNewlyCompleted(
   after: Booking,
 ): Promise<EmailOutcome | "not_applicable"> {
   if (after.status !== "completed" || before?.status === "completed") return "not_applicable";
+  if ((await deps.emailPrefs(after.uid)).pickupPhotos === false) return "turned_off";
   const [user, property, photo] = await Promise.all([deps.authUser(after.uid), deps.property(after.propertyId), deps.photo(after.id)]);
   const content = pickedUpEmail({
     name: after.contact?.name || user?.name,

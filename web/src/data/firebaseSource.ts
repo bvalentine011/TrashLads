@@ -61,6 +61,10 @@ export function createFirebaseSource(): DataSource {
             defaults: {
               propertyId: d.defaultPropertyId, buildingLabel: d.defaultBuildingLabel, unitLabel: d.defaultUnitLabel, instructions: d.defaultInstructions,
             },
+            emailPrefs: {
+              bookingConfirmations: d.emailPrefs?.bookingConfirmations !== false,
+              pickupPhotos: d.emailPrefs?.pickupPhotos !== false,
+            },
           });
         });
       });
@@ -103,6 +107,9 @@ export function createFirebaseSource(): DataSource {
         data.defaultBuildingLabel = patch.defaults.buildingLabel ?? "";
         data.defaultUnitLabel = patch.defaults.unitLabel ?? "";
         data.defaultInstructions = patch.defaults.instructions ?? "";
+      }
+      if (patch.emailPrefs) {
+        data.emailPrefs = { bookingConfirmations: patch.emailPrefs.bookingConfirmations, pickupPhotos: patch.emailPrefs.pickupPhotos };
       }
       await setDoc(doc(db, "users", uid()), data, { merge: true });
     },

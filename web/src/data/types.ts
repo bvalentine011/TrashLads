@@ -95,6 +95,13 @@ export interface SessionUser {
   /** Version of the account terms this user accepted, if any. */
   registrationTermsVersion?: string;
   defaults?: { propertyId?: string; buildingLabel?: string; unitLabel?: string; instructions?: string };
+  /** Account → Notifications. Each is on unless turned off. */
+  emailPrefs?: EmailPrefs;
+}
+
+export interface EmailPrefs {
+  bookingConfirmations: boolean;
+  pickupPhotos: boolean;
 }
 
 export interface BookingDraft {

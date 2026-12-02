@@ -164,6 +164,11 @@ function emailDeps(): EmailDeps {
       const snap = await db.collection("properties").doc(id).get();
       return snap.exists ? (snap.data() as { name?: string; placementStartMinutes?: number }) : null;
     },
+    async emailPrefs(uid) {
+      const snap = await db.collection("users").doc(uid).get();
+      const p = snap.get("emailPrefs");
+      return p && typeof p === "object" ? p : {};
+    },
     async photo(bookingId) {
       const p = await new FirestoreStore(db).getPickupPhoto(bookingId);
       return p?.jpeg ?? null;

@@ -162,7 +162,7 @@ export function createDemoSource(): DataSource {
     async updateProfile(patch) {
       await wait();
       const u = users.get(me().uid)!;
-      Object.assign(u, { ...(patch.name !== undefined ? { name: patch.name } : {}), ...(patch.phone !== undefined ? { phone: patch.phone } : {}), ...(patch.defaults ? { defaults: patch.defaults } : {}) });
+      Object.assign(u, { ...(patch.name !== undefined ? { name: patch.name } : {}), ...(patch.phone !== undefined ? { phone: patch.phone } : {}), ...(patch.defaults ? { defaults: patch.defaults } : {}), ...(patch.emailPrefs ? { emailPrefs: patch.emailPrefs } : {}) });
       setSession(u);
     },
 
