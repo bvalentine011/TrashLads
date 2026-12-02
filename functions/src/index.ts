@@ -11,7 +11,7 @@ import { FirestoreStore } from "./adapters/firestoreStore";
 import { assertKeyAllowed } from "./adapters/liveModeGuard";
 import { StripeGateway } from "./adapters/stripeGateway";
 import { resendSender } from "./adapters/resend";
-import { sendConfirmationIfNewlyConfirmed, sendPickedUpIfNewlyCompleted, sendWelcome, type EmailDeps } from "./services/emails";
+import { sendConfirmationIfNewlyConfirmed, sendPickedUpIfNewlyCompleted, sendPickupMovedIfMoved, sendWelcome, type EmailDeps } from "./services/emails";
 import type { Booking } from "./domain/types";
 import { ROLES } from "./config";
 import { AppError } from "./domain/errors";
@@ -209,6 +209,18 @@ export const pickupCompletedEmail = onDocumentUpdated(
     if (!after || after.status !== "completed" || before?.status === "completed") return;
     const outcome = await sendPickedUpIfNewlyCompleted(emailDeps(), before, { ...after, id: event.params.bookingId });
     logger.info("picked-up email", { bookingId: event.params.bookingId, outcome });
+  },
+);
+
+/** "Your pickup moved" email, sent each time a customer reschedules a paid pickup. */
+export const pickupMovedEmail = onDocumentUpdated(
+  { document: "bookings/{bookingId}", region, secrets: [RESEND_API_KEY] },
+  async (event) => {
+    const before = event.data?.before.data() as Booking | undefined;
+    const after = event.data?.after.data() as Booking | undefined;
+    if (!before || !after || before.serviceDate === after.serviceDate || after.status !== "confirmed") return;
+    const outcome = await sendPickupMovedIfMoved(emailDeps(), before, { ...after, id: event.params.bookingId });
+    logger.info("pickup-moved email", { bookingId: event.params.bookingId, outcome });
   },
 );
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { clock, confirmationEmail, escapeHtml, longDate, pickedUpEmail, welcomeEmail } from "../src/emails/templates";
-import { sendConfirmationIfNewlyConfirmed, sendPickedUpIfNewlyCompleted, sendWelcome, type EmailDeps, type OutgoingEmail } from "../src/services/emails";
+import { cardLine, clock, confirmationEmail, escapeHtml, longDate, pickedUpEmail, pickupMovedEmail, receiptEmail, welcomeEmail } from "../src/emails/templates";
+import { sendConfirmationIfNewlyConfirmed, sendPickedUpIfNewlyCompleted, sendPickupMovedIfMoved, sendWelcome, type EmailDeps, type OutgoingEmail } from "../src/services/emails";
 import type { Booking } from "../src/domain/types";
 
 function deps(over: Partial<EmailDeps> = {}) {
@@ -39,7 +39,9 @@ const booking = (over: Partial<Booking> = {}): Booking =>
     serviceDate: "2026-12-03",
     bagCount: 2,
     contact: { name: "Sam Rivera", phone: "555", email: "typed@elsewhere.com" },
-    price: { totalCents: 1400 },
+    price: { currency: "usd", bagCount: 2, baseFeeCents: 800, perBagCents: 300, bagSubtotalCents: 600, subtotalCents: 1400, taxCents: 0, totalCents: 1400 },
+    paidAt: "2026-12-02T23:14:00Z",
+    paidWith: { brand: "visa", last4: "4242", wallet: "apple_pay" },
     status: "confirmed",
     ...over,
   }) as Booking;
@@ -74,8 +76,8 @@ describe("templates", () => {
     });
     expect(e.subject).toBe("You're booked for Thursday, December 3");
     expect(e.text).toContain("Where: Sample Commons, Building 4, Unit 212");
-    expect(e.text).toContain("Bags out by: 5:30 PM");
-    expect(e.text).toContain("Paid: $14.00");
+    expect(e.text).toContain("Bags out: 5:30 PM to 6 PM");
+    expect(e.text).toContain("Paid: $14.00"); // no price given, so no receipt section
     expect(e.text).toContain("Booking ref: ABCDEF12");
   });
 });
@@ -110,7 +112,12 @@ describe("sending", () => {
     expect(sent).toHaveLength(1);
     // The sign-in address, not the contact email typed at checkout.
     expect(sent[0].to).toBe("sam@example.com");
-    expect(sent[0].text).toContain("Bags out by: 5:30 PM");
+    expect(sent[0].text).toContain("Bags out: 5:30 PM to 6 PM");
+    expect(sent[0].text).toContain("RECEIPT");
+    expect(sent[0].text).toContain("Bags (2 × $3.00): $6.00");
+    expect(sent[0].text).toContain("Total paid: $14.00");
+    expect(sent[0].text).toContain("Payment: Visa ending in 4242 (Apple Pay)");
+    expect(sent[0].text).toContain("Receipt: TL-ABCDEF12");
   });
 
   it("records a failure instead of throwing", async () => {
@@ -145,24 +152,69 @@ describe("picked-up email", () => {
 });
 
 describe("notification settings", () => {
-  it("skips confirmation and picked-up emails the customer turned off", async () => {
+  it("with booking emails off, still sends the receipt on its own; skips the picked-up email", async () => {
     const { d, sent } = deps({ emailPrefs: async () => ({ bookingConfirmations: false, pickupPhotos: false }) });
-    expect(await sendConfirmationIfNewlyConfirmed(d, { status: "pending_payment" }, booking())).toBe("turned_off");
+    expect(await sendConfirmationIfNewlyConfirmed(d, { status: "pending_payment" }, booking())).toBe("sent");
+    expect(sent[0].subject).toBe("Your Trash Lads receipt (TL-ABCDEF12)");
+    expect(sent[0].text).toContain("Total paid: $14.00");
+    expect(sent[0].text).not.toContain("Bags out");
     const done = booking({ status: "completed", completedAt: "2026-12-04T01:42:00Z" } as Partial<Booking>);
     expect(await sendPickedUpIfNewlyCompleted(d, { status: "in_progress" }, done)).toBe("turned_off");
-    expect(sent).toHaveLength(0);
+    expect(sent).toHaveLength(1);
   });
 
   it("turning one off leaves the other on", async () => {
-    const { d, sent } = deps({ emailPrefs: async () => ({ bookingConfirmations: false }) });
-    expect(await sendConfirmationIfNewlyConfirmed(d, { status: "pending_payment" }, booking())).toBe("turned_off");
+    const { d, sent } = deps({ emailPrefs: async () => ({ pickupPhotos: false }) });
+    expect(await sendConfirmationIfNewlyConfirmed(d, { status: "pending_payment" }, booking())).toBe("sent");
+    expect(sent[0].subject).toMatch(/^You're booked/);
     const done = booking({ status: "completed", completedAt: "2026-12-04T01:42:00Z" } as Partial<Booking>);
-    expect(await sendPickedUpIfNewlyCompleted(d, { status: "in_progress" }, done)).toBe("sent");
+    expect(await sendPickedUpIfNewlyCompleted(d, { status: "in_progress" }, done)).toBe("turned_off");
     expect(sent).toHaveLength(1);
   });
 
   it("still sends the welcome email", async () => {
     const { d } = deps({ emailPrefs: async () => ({ bookingConfirmations: false, pickupPhotos: false }) });
     expect(await sendWelcome(d, "u1")).toBe("sent");
+  });
+});
+
+describe("receipts and moved pickups", () => {
+  it("names the card and wallet plainly", () => {
+    expect(cardLine({ brand: "mastercard", last4: "4444" })).toBe("Mastercard ending in 4444");
+    expect(cardLine({ brand: "amex", last4: "0005", wallet: "google_pay" })).toBe("American Express ending in 0005 (Google Pay)");
+    expect(cardLine(undefined)).toBe("Card");
+  });
+
+  it("receipt-only email lists the charges", () => {
+    const e = receiptEmail({
+      name: "Sam Rivera", bookingId: "abcdef1234", serviceDate: "2026-12-03",
+      price: { baseFeeCents: 800, perBagCents: 300, bagCount: 3, taxCents: 0, totalCents: 1700 },
+      paidAt: "2026-12-02T23:14:00Z", paidWith: { brand: "visa", last4: "4242" },
+    });
+    expect(e.text).toContain("Pickup fee: $8.00");
+    expect(e.text).toContain("Bags (3 × $3.00): $9.00");
+    expect(e.text).toContain("Tax: $0.00");
+    expect(e.text).toContain("Total paid: $17.00");
+    expect(e.text).toContain("Paid: Dec 2, 2026, 6:14 PM");
+  });
+
+  it("emails once per move, with the old and new nights", async () => {
+    const { d, sent } = deps();
+    const b1 = booking({ serviceDate: "2026-12-07", reschedules: [{ from: "2026-12-03", to: "2026-12-07", at: "x" }] } as Partial<Booking>);
+    expect(await sendPickupMovedIfMoved(d, { status: "confirmed", serviceDate: "2026-12-03" }, b1)).toBe("sent");
+    expect(await sendPickupMovedIfMoved(d, { status: "confirmed", serviceDate: "2026-12-03" }, b1)).toBe("duplicate");
+    expect(sent[0].subject).toBe("Your pickup moved to Monday, December 7");
+    expect(sent[0].text).toContain("Was: Thursday, December 3");
+    const b2 = booking({ serviceDate: "2026-12-09", reschedules: [...b1.reschedules!, { from: "2026-12-07", to: "2026-12-09", at: "y" }] } as Partial<Booking>);
+    expect(await sendPickupMovedIfMoved(d, { status: "confirmed", serviceDate: "2026-12-07" }, b2)).toBe("sent");
+    expect(sent).toHaveLength(2);
+    expect(await sendPickupMovedIfMoved(d, { status: "pending_payment", serviceDate: "2026-12-03" }, b1)).toBe("not_applicable");
+  });
+
+  it("moved email respects the booking-email setting", async () => {
+    const { d } = deps({ emailPrefs: async () => ({ bookingConfirmations: false }) });
+    const b1 = booking({ serviceDate: "2026-12-07", reschedules: [{ from: "2026-12-03", to: "2026-12-07", at: "x" }] } as Partial<Booking>);
+    expect(await sendPickupMovedIfMoved(d, { status: "confirmed", serviceDate: "2026-12-03" }, b1)).toBe("turned_off");
+    expect(pickupMovedEmail).toBeTypeOf("function");
   });
 });

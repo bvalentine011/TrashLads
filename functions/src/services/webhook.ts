@@ -109,6 +109,7 @@ async function onPaymentSucceeded(ctx: Ctx, paymentIntentId: string): Promise<vo
     status: "confirmed",
     paidAt: nowIso,
     paymentIntentId: pi.id,
+    ...(pi.card ? { paidWith: pi.card } : {}),
     updatedAt: nowIso,
   });
 

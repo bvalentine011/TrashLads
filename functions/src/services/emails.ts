@@ -7,7 +7,7 @@
  * so nobody can use Trash Lads to email an address that isn't theirs.
  */
 import type { Booking } from "../domain/types";
-import { confirmationEmail, pickedUpEmail, welcomeEmail, type EmailContent } from "../emails/templates";
+import { confirmationEmail, pickedUpEmail, pickupMovedEmail, receiptEmail, welcomeEmail, type EmailContent } from "../emails/templates";
 
 export interface OutgoingEmail extends EmailContent {
   to: string;
@@ -65,9 +65,20 @@ export async function sendConfirmationIfNewlyConfirmed(
   after: Booking,
 ): Promise<EmailOutcome | "not_applicable"> {
   if (after.status !== "confirmed" || before?.status === "confirmed") return "not_applicable";
-  if ((await deps.emailPrefs(after.uid)).bookingConfirmations === false) return "turned_off";
-  const [user, property] = await Promise.all([deps.authUser(after.uid), deps.property(after.propertyId)]);
+  const [prefs, user, property] = await Promise.all([deps.emailPrefs(after.uid), deps.authUser(after.uid), deps.property(after.propertyId)]);
+  const receipt = {
+    bookingId: after.id,
+    serviceDate: after.serviceDate,
+    price: { baseFeeCents: after.price.baseFeeCents, perBagCents: after.price.perBagCents, bagCount: after.price.bagCount, taxCents: after.price.taxCents, totalCents: after.price.totalCents },
+    paidAt: after.paidAt,
+    paidWith: after.paidWith,
+  };
+  // Terms, Section 4: a receipt always goes out. With booking emails off, it's the receipt on its own.
+  if (prefs.bookingConfirmations === false) {
+    return deliver(deps, `confirmation:${after.id}`, "receipt", user?.email, receiptEmail({ ...receipt, name: after.contact?.name || user?.name }));
+  }
   const content = confirmationEmail({
+    ...receipt,
     name: after.contact?.name || user?.name,
     bookingId: after.id,
     serviceDate: after.serviceDate,
@@ -103,4 +114,27 @@ export async function sendPickedUpIfNewlyCompleted(
     photoJpeg: photo ?? undefined,
   });
   return deliver(deps, `pickedup:${after.id}`, "picked_up", user?.email, content);
+}
+
+/** Call with the booking before and after a change. Sends when a confirmed pickup moves to another night. */
+export async function sendPickupMovedIfMoved(
+  deps: EmailDeps,
+  before: Pick<Booking, "status" | "serviceDate"> | undefined,
+  after: Booking,
+): Promise<EmailOutcome | "not_applicable"> {
+  if (!before || before.status !== "confirmed" || after.status !== "confirmed" || before.serviceDate === after.serviceDate) return "not_applicable";
+  if ((await deps.emailPrefs(after.uid)).bookingConfirmations === false) return "turned_off";
+  const [user, property] = await Promise.all([deps.authUser(after.uid), deps.property(after.propertyId)]);
+  const content = pickupMovedEmail({
+    name: after.contact?.name || user?.name,
+    bookingId: after.id,
+    fromDate: before.serviceDate,
+    toDate: after.serviceDate,
+    propertyName: property?.name || "Your community",
+    buildingLabel: after.buildingLabel,
+    unitLabel: after.unitLabel,
+    bagCount: after.bagCount,
+    placementStartMinutes: property?.placementStartMinutes,
+  });
+  return deliver(deps, `moved:${after.id}:${after.reschedules?.length ?? 0}`, "pickup_moved", user?.email, content);
 }

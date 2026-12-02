@@ -99,8 +99,6 @@ export interface CreatePaymentIntentInput {
   paymentMethodId?: string;
   description: string;
   metadata: Record<string, string>;
-  /** Stripe emails its payment receipt here (live mode). Terms, Section 4. */
-  receiptEmail?: string;
 }
 
 export interface GatewayPaymentIntent {
@@ -115,6 +113,8 @@ export interface GatewayPaymentIntent {
   metadata: Record<string, string>;
   paymentMethodId: string | null;
   latestChargeId: string | null;
+  /** Card brand and last 4, for receipts. Set when the payment method is known. */
+  card?: { brand: string; last4: string; wallet?: string };
 }
 
 export interface GatewayPaymentMethod {

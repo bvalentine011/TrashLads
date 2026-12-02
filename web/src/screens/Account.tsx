@@ -99,7 +99,7 @@ export function Account() {
 }
 
 const NOTIFY: { key: keyof EmailPrefs; title: string; detail: string }[] = [
-  { key: "bookingConfirmations", title: "Booking confirmed", detail: "Your pickup night, bags-out time and receipt, right after you pay." },
+  { key: "bookingConfirmations", title: "Booking confirmed or moved", detail: "Your pickup details after you pay, and a note if you reschedule. Your receipt is always emailed either way." },
   { key: "pickupPhotos", title: "Trash picked up", detail: "A note with the photo of your doorstep once we've collected your bags." },
 ];
 
@@ -156,7 +156,7 @@ function Notifications() {
         ))}
       </ul>
       {msg && <p className={msg.ok ? "note" : "alert"} role="status">{msg.text}</p>}
-      <p className="muted small">Password resets and other account security emails are always sent.</p>
+      <p className="muted small">Payment receipts, password resets and other account security emails are always sent.</p>
     </section>
   );
 }

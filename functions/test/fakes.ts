@@ -203,6 +203,7 @@ export class FakeGateway implements PaymentGateway {
     pi.status = "succeeded";
     pi.amountReceived = opts.amount ?? pi.amount;
     pi.paymentMethodId = opts.pm ?? `pm_${++this.seq}`;
+    pi.card = { brand: "visa", last4: "4242" };
     if (!this.methods.has(pi.paymentMethodId)) {
       this.methods.set(pi.paymentMethodId, { id: pi.paymentMethodId, customerId: pi.customerId, type: "card", brand: "visa", last4: "4242", allowRedisplay: false });
     }

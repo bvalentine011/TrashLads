@@ -61,6 +61,8 @@ export interface Booking {
   stripeCustomerId: string;
   paymentIntentId?: string;
   paidAt?: string;
+  /** Card used, for the receipt (brand and last 4 only). */
+  paidWith?: { brand: string; last4: string; wallet?: string };
   holdExpiresAt: string;
   amountRefundedCents: number;
   refundState: "none" | "pending" | "partial" | "full";

@@ -18,6 +18,7 @@ async function paidBooking() {
 describe("rescheduling (Terms, Section 6)", () => {
   it("moves a paid pickup to another night at no charge and moves its spot", async () => {
     const { ctx, store, resident, gateway, bookingId } = await paidBooking();
+    expect(store.bookings.get(bookingId)!.paidWith).toEqual({ brand: "visa", last4: "4242" }); // kept for the receipt
     const intentsBefore = gateway.intentCount?.() ?? null;
     const moved = await rescheduleMyBooking(ctx, resident, { bookingId, serviceDate: "2026-11-25" });
     expect(moved.serviceDate).toBe("2026-11-25");
@@ -54,16 +55,5 @@ describe("rescheduling (Terms, Section 6)", () => {
     const s2 = setup();
     const { bookingId: unpaid } = await createBookingPayment(s2.ctx, s2.resident, bookingRequest());
     await expect(rescheduleMyBooking(s2.ctx, s2.resident, { bookingId: unpaid, serviceDate: "2026-11-25" })).rejects.toMatchObject({ reason: "not-reschedulable" });
-  });
-});
-
-describe("receipts (Terms, Section 4)", () => {
-  it("asks Stripe to email a receipt to the account email", async () => {
-    const s = setup();
-    const seen: { receiptEmail?: string }[] = [];
-    const orig = s.gateway.createPaymentIntent.bind(s.gateway);
-    s.gateway.createPaymentIntent = async (input, key) => { seen.push(input); return orig(input, key); };
-    await createBookingPayment(s.ctx, s.resident, bookingRequest());
-    expect(seen[0].receiptEmail).toBe("u_resident@example.com");
   });
 });

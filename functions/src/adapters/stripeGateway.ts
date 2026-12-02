@@ -16,7 +16,13 @@ function toIntent(pi: Stripe.PaymentIntent): GatewayPaymentIntent {
     metadata: (pi.metadata ?? {}) as Record<string, string>,
     paymentMethodId: idOf(pi.payment_method as string | Stripe.PaymentMethod | null),
     latestChargeId: idOf(pi.latest_charge as string | Stripe.Charge | null),
+    card: cardOf(pi.payment_method),
   };
+}
+
+function cardOf(pm: string | Stripe.PaymentMethod | null): GatewayPaymentIntent["card"] {
+  if (!pm || typeof pm === "string" || !pm.card) return undefined;
+  return { brand: pm.card.brand, last4: pm.card.last4, ...(pm.card.wallet?.type ? { wallet: pm.card.wallet.type } : {}) };
 }
 
 function toMethod(pm: Stripe.PaymentMethod): GatewayPaymentMethod {
@@ -76,8 +82,6 @@ export class StripeGateway implements PaymentGateway {
         ...(input.paymentMethodId ? { payment_method: input.paymentMethodId } : {}),
         description: input.description,
         metadata: input.metadata,
-        // Stripe's own receipt, sent on every successful payment whatever the customer's email settings.
-        ...(input.receiptEmail ? { receipt_email: input.receiptEmail } : {}),
       },
       { idempotencyKey },
     );
@@ -85,7 +89,7 @@ export class StripeGateway implements PaymentGateway {
   }
 
   async retrievePaymentIntent(id: string): Promise<GatewayPaymentIntent> {
-    return toIntent(await this.stripe.paymentIntents.retrieve(id));
+    return toIntent(await this.stripe.paymentIntents.retrieve(id, { expand: ["payment_method"] }));
   }
 
   async cancelPaymentIntent(id: string): Promise<void> {

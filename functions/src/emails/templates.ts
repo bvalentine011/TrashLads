@@ -146,12 +146,104 @@ export interface ConfirmationInput {
   totalCents: number;
   /** Community's bags-out time, minutes after midnight. Defaults to the start of the pickup window. */
   placementStartMinutes?: number;
+  /** For the receipt. */
+  price?: ReceiptInput["price"];
+  paidAt?: string;
+  paidWith?: ReceiptInput["paidWith"];
+}
+
+export interface ReceiptInput {
+  bookingId: string;
+  serviceDate: string;
+  price: { baseFeeCents: number; perBagCents: number; bagCount: number; taxCents: number; totalCents: number };
+  paidAt?: string;
+  paidWith?: { brand: string; last4: string; wallet?: string };
+}
+
+const BRANDS: Record<string, string> = { visa: "Visa", mastercard: "Mastercard", amex: "American Express", discover: "Discover", jcb: "JCB", diners: "Diners Club", unionpay: "UnionPay" };
+const WALLETS: Record<string, string> = { apple_pay: "Apple Pay", google_pay: "Google Pay", link: "Link" };
+
+/** "TL-ABCDEF12": the receipt number, from the booking. */
+export function receiptNumber(bookingId: string): string {
+  return `TL-${bookingId.slice(0, 8).toUpperCase()}`;
+}
+
+export function cardLine(w?: ReceiptInput["paidWith"]): string {
+  if (!w) return "Card";
+  const brand = BRANDS[w.brand] ?? (w.brand ? w.brand[0].toUpperCase() + w.brand.slice(1) : "Card");
+  const wallet = w.wallet && WALLETS[w.wallet] ? ` (${WALLETS[w.wallet]})` : "";
+  return `${brand} ending in ${w.last4}${wallet}`;
+}
+
+/** "Dec 2, 2026, 6:14 PM" Eastern */
+function paidStamp(iso: string): string {
+  return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: SCHEDULE.timeZone });
+}
+
+/** The receipt as rows: [label, amount]. */
+function receiptLines(r: ReceiptInput): { items: [string, string][]; meta: [string, string][] } {
+  const p = r.price;
+  const items: [string, string][] = [
+    ["Pickup fee", money(p.baseFeeCents)],
+    [`Bags (${p.bagCount} × ${money(p.perBagCents)})`, money(p.perBagCents * p.bagCount)],
+    ["Tax", money(p.taxCents)],
+    ["Total paid", money(p.totalCents)],
+  ];
+  const meta: [string, string][] = [
+    ["Receipt", receiptNumber(r.bookingId)],
+    ...(r.paidAt ? ([["Paid", paidStamp(r.paidAt)]] as [string, string][]) : []),
+    ["Payment", cardLine(r.paidWith)],
+    ["For", `Trash pickup on ${longDate(r.serviceDate)}`],
+  ];
+  return { items, meta };
+}
+
+function receiptHtml(r: ReceiptInput): string {
+  const { items, meta } = receiptLines(r);
+  const row = ([k, v]: [string, string], i: number, all: [string, string][]) => {
+    const total = i === all.length - 1;
+    return `<tr>
+<td style="padding:7px 0;${total ? `border-top:2px solid ${C.forest};font-weight:800;color:${C.forest};` : `color:${C.ink};`}">${escapeHtml(k)}</td>
+<td align="right" style="padding:7px 0;${total ? `border-top:2px solid ${C.forest};font-weight:800;color:${C.forest};` : `color:${C.ink};`}">${escapeHtml(v)}</td>
+</tr>`;
+  };
+  return `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border:1px solid ${C.line};border-radius:12px;margin:22px 0 0;">
+<tr><td style="padding:16px 18px;">
+<div style="font-size:13px;font-weight:800;color:${C.moss};margin-bottom:6px;">Receipt</div>
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%">${items.map(row).join("")}</table>
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin-top:12px;font-size:13px;color:${C.muted};">
+${meta.map(([k, v]) => `<tr><td style="padding:2px 12px 2px 0;white-space:nowrap;">${escapeHtml(k)}</td><td style="padding:2px 0;">${escapeHtml(v)}</td></tr>`).join("")}
+</table>
+<div style="margin-top:10px;font-size:12px;color:${C.muted};">Trash Lads, ${SITE.url.replace("https://", "")}</div>
+</td></tr></table>`;
+}
+
+function receiptText(r: ReceiptInput): string[] {
+  const { items, meta } = receiptLines(r);
+  return ["RECEIPT", ...items.map(([k, v]) => `${k}: ${v}`), ...meta.map(([k, v]) => `${k}: ${v}`), "Trash Lads, trashlads.com"];
+}
+
+/** Sent instead of the booking email when the customer turned booking emails off: a receipt is always sent. */
+export function receiptEmail(r: ReceiptInput & { name?: string }): EmailContent {
+  const html = frame(
+    `Receipt ${receiptNumber(r.bookingId)}, ${money(r.price.totalCents)}`,
+    `<h1 style="margin:0 0 10px;font-size:26px;line-height:1.2;color:${C.forest};">Thanks for your payment, ${escapeHtml(firstName(r.name))}.</h1>
+<p style="margin:0;">Here's your receipt for the trash pickup on ${escapeHtml(longDate(r.serviceDate))}.</p>
+${receiptHtml(r)}
+${button("View my pickups", `${SITE.url}/pickups`)}`,
+  );
+  const text = [`Thanks for your payment, ${firstName(r.name)}.`, "", ...receiptText(r), "", `My pickups: ${SITE.url}/pickups`].join("\n");
+  return { subject: `Your Trash Lads receipt (${receiptNumber(r.bookingId)})`, html, text };
+}
+
+/** "5 PM to 6 PM": when bags go out (Terms, Section 14). */
+function bagsOutRange(placementStartMinutes?: number): string {
+  return `${clock(placementStartMinutes ?? SCHEDULE.windowStartMinutes)} to ${clock(SCHEDULE.windowStartMinutes)}`;
 }
 
 export function confirmationEmail(b: ConfirmationInput): EmailContent {
   const who = firstName(b.name);
   const date = longDate(b.serviceDate);
-  const bagsOut = clock(b.placementStartMinutes ?? SCHEDULE.windowStartMinutes);
   const window = `${clock(SCHEDULE.windowStartMinutes)} – ${clock(SCHEDULE.windowEndMinutes)}`;
   const ref = b.bookingId.slice(0, 8).toUpperCase();
   const where = [b.buildingLabel && `Building ${b.buildingLabel}`, b.unitLabel && `Unit ${b.unitLabel}`].filter(Boolean).join(", ");
@@ -162,9 +254,9 @@ export function confirmationEmail(b: ConfirmationInput): EmailContent {
     ["Pickup night", date],
     ["Where", `${b.propertyName}${where ? `, ${where}` : ""}`],
     ["Bags", bags],
-    ["Bags out by", bagsOut],
+    ["Bags out", bagsOutRange(b.placementStartMinutes)],
     ["Pickup window", window],
-    ["Paid", money(b.totalCents)],
+    ...(b.price ? [] : ([["Paid", money(b.totalCents)]] as [string, string][])),
   ];
   if (b.instructions?.trim()) rows.push(["Your note", b.instructions.trim().slice(0, 300)]);
 
@@ -178,7 +270,7 @@ export function confirmationEmail(b: ConfirmationInput): EmailContent {
     .join("");
 
   const html = frame(
-    `You're booked for ${date}. Bags out by ${bagsOut}.`,
+    `You're booked for ${date}. Your receipt is included.`,
     `<h1 style="margin:0 0 10px;font-size:26px;line-height:1.2;color:${C.forest};">You're booked, ${escapeHtml(who)}.</h1>
 <p style="margin:0 0 20px;">Your payment went through and your pickup is on the route. Here are the details.</p>
 <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background:${C.paper};border-radius:12px;">
@@ -186,9 +278,10 @@ export function confirmationEmail(b: ConfirmationInput): EmailContent {
 <table role="presentation" cellpadding="0" cellspacing="0" width="100%">${detailRows}</table>
 <div style="padding-top:10px;font-size:13px;color:${C.muted};">Booking ref ${escapeHtml(ref)}</div>
 </td></tr></table>
-<p style="margin:22px 0 0;"><strong style="color:${C.forest};">Set your bags out by ${escapeHtml(bagsOut)}.</strong> Tie them up and leave them right outside your door.</p>
+<p style="margin:22px 0 0;"><strong style="color:${C.forest};">Set your bags out between ${escapeHtml(bagsOutRange(b.placementStartMinutes).replace(" to ", " and "))}.</strong> Tie them up and leave them right outside your door.</p>
 ${button("View my pickups", `${SITE.url}/pickups`)}
-<p style="margin:18px 0 0;color:${C.muted};font-size:14px;">Plans changed? You can cancel for a full refund until ${cancelBy} on your pickup night from My pickups.</p>`,
+<p style="margin:18px 0 0;color:${C.muted};font-size:14px;">Plans changed? Until ${cancelBy} on your pickup day you can reschedule for free or cancel for a full refund from My pickups.</p>
+${b.price ? receiptHtml({ bookingId: b.bookingId, serviceDate: b.serviceDate, price: b.price, paidAt: b.paidAt, paidWith: b.paidWith }) : ""}`,
   );
 
   const text = [
@@ -199,10 +292,11 @@ ${button("View my pickups", `${SITE.url}/pickups`)}
     ...rows.map(([k, v]) => `${k}: ${v}`),
     `Booking ref: ${ref}`,
     "",
-    `Set your bags out by ${bagsOut}, tied up, right outside your door.`,
-    `You can cancel for a full refund until ${cancelBy} on your pickup night.`,
+    `Set your bags out between ${bagsOutRange(b.placementStartMinutes).replace(" to ", " and ")}, tied up, right outside your door.`,
+    `Until ${cancelBy} on your pickup day you can reschedule for free or cancel for a full refund.`,
     "",
     `My pickups: ${SITE.url}/pickups`,
+    ...(b.price ? ["", ...receiptText({ bookingId: b.bookingId, serviceDate: b.serviceDate, price: b.price, paidAt: b.paidAt, paidWith: b.paidWith })] : []),
   ].join("\n");
 
   return { subject: `You're booked for ${date}`, html, text };
@@ -266,4 +360,60 @@ ${button("Book your next pickup", `${SITE.url}/book`)}
     text,
     attachments: b.photoJpeg ? [{ filename: "pickup-photo.jpg", contentBase64: b.photoJpeg.toString("base64"), contentId: cid }] : undefined,
   };
+}
+
+export interface MovedInput {
+  name?: string;
+  bookingId: string;
+  fromDate: string;
+  toDate: string;
+  propertyName: string;
+  buildingLabel: string;
+  unitLabel: string;
+  bagCount: number;
+  placementStartMinutes?: number;
+}
+
+export function pickupMovedEmail(b: MovedInput): EmailContent {
+  const who = firstName(b.name);
+  const to = longDate(b.toDate);
+  const from = longDate(b.fromDate);
+  const where = [b.buildingLabel && `Building ${b.buildingLabel}`, b.unitLabel && `Unit ${b.unitLabel}`].filter(Boolean).join(", ");
+  const rows: [string, string][] = [
+    ["New pickup night", to],
+    ["Was", from],
+    ["Where", `${b.propertyName}${where ? `, ${where}` : ""}`],
+    ["Bags", `${b.bagCount} bag${b.bagCount === 1 ? "" : "s"}`],
+    ["Bags out", bagsOutRange(b.placementStartMinutes)],
+    ["Pickup window", `${clock(SCHEDULE.windowStartMinutes)} – ${clock(SCHEDULE.windowEndMinutes)}`],
+  ];
+  const cancelBy = clock(SCHEDULE.customerCancelCutoffMinutes);
+  const detailRows = rows
+    .map(([k, v], i) => `<tr>
+<td valign="top" style="padding:9px 12px 9px 0;border-bottom:1px solid ${C.line};color:${C.muted};font-size:14px;white-space:nowrap;">${k}</td>
+<td valign="top" style="padding:9px 0;border-bottom:1px solid ${C.line};font-weight:700;color:${i === 1 ? C.muted : C.forest};${i === 1 ? "text-decoration:line-through;font-weight:400;" : ""}">${escapeHtml(v)}</td>
+</tr>`)
+    .join("");
+  const html = frame(
+    `Your pickup moved to ${to}. No extra charge.`,
+    `<h1 style="margin:0 0 10px;font-size:26px;line-height:1.2;color:${C.forest};">Your pickup moved to ${escapeHtml(to)}.</h1>
+<p style="margin:0 0 20px;">All set, ${escapeHtml(who)}. Same booking and price, nothing extra to pay.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background:${C.paper};border-radius:12px;">
+<tr><td style="padding:6px 18px 10px;"><table role="presentation" cellpadding="0" cellspacing="0" width="100%">${detailRows}</table>
+<div style="padding-top:10px;font-size:13px;color:${C.muted};">Booking ref ${escapeHtml(b.bookingId.slice(0, 8).toUpperCase())}</div>
+</td></tr></table>
+${button("View my pickups", `${SITE.url}/pickups`)}
+<p style="margin:18px 0 0;color:${C.muted};font-size:14px;">Until ${cancelBy} on ${escapeHtml(to)} you can reschedule again or cancel for a full refund from My pickups.</p>`,
+  );
+  const text = [
+    `Your pickup moved to ${to}.`,
+    "",
+    `All set, ${who}. Same booking and price, nothing extra to pay.`,
+    "",
+    ...rows.map(([k, v]) => `${k}: ${v}`),
+    "",
+    `Until ${cancelBy} on ${to} you can reschedule again or cancel for a full refund.`,
+    `My pickups: ${SITE.url}/pickups`,
+  ].join("\n");
+  return { subject: `Your pickup moved to ${to}`, html, text };
 }
