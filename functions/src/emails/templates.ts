@@ -67,7 +67,7 @@ function frame(preheader: string, body: string): string {
 <td valign="middle" style="font-family:Arial,Helvetica,sans-serif;">
 <div style="font-size:22px;font-weight:800;color:#ffffff;letter-spacing:-0.3px;line-height:1.1;">Trash Lads</div>
 <div style="height:4px;width:40px;background:${C.hiVis};border-radius:2px;margin:8px 0 6px;"></div>
-<div style="font-size:13px;color:${C.dusk};">Doorstep trash pickup</div>
+<div style="font-size:13px;color:${C.dusk};">Doorstep Trash Pickup</div>
 </td>
 </tr></table>
 </a>
