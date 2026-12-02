@@ -102,7 +102,7 @@ function PaymentForm({
     e.preventDefault();
     if (!stripe || !elements) return;
     if (!serviceTermsAccepted) {
-      setError("Accept the pickup service terms to continue.");
+      setError("Check the box to agree to the service terms, cancellation policy, and refund policy.");
       return;
     }
     setBusy(true);
@@ -200,8 +200,7 @@ function PaymentForm({
       <label className="tl-pay-check">
         <input type="checkbox" checked={serviceTermsAccepted} onChange={(e) => setServiceTermsAccepted(e.target.checked)} disabled={busy} required />
         <span>
-          I agree to the <a href={serviceTermsHref} target="_blank" rel="noreferrer">pickup service terms</a>, including the
-          cancellation and refund policy: cancel before 5 PM on the pickup date for a full refund.
+          I agree to the applicable Trash Lads <a href={serviceTermsHref} target="_blank" rel="noreferrer">service terms, cancellation policy, and refund policy</a>.
         </span>
       </label>
 

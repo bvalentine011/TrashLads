@@ -1,4 +1,4 @@
-import type { CreatePaymentIntentInput, GatewayPaymentIntent, GatewayPaymentMethod, PaymentGateway, PickupPhoto, Store } from "../src/domain/ports";
+import type { CreatePaymentIntentInput, GatewayPaymentIntent, GatewayPaymentMethod, PaymentGateway, PickupPhoto, Store, TermsAcceptance } from "../src/domain/ports";
 import { ACTIVE_STATUSES, type AuditEntry, type Booking, type BookingStatus, type Property, type RefundRequest, type UserRecord } from "../src/domain/types";
 import { AppError } from "../src/domain/errors";
 import type { Caller, Ctx } from "../src/services/context";
@@ -18,12 +18,17 @@ export class MemoryStore implements Store {
   events = new Map<string, { status: "processing" | "done"; claimedAt: string }>();
   auditLog: AuditEntry[] = [];
   photos = new Map<string, PickupPhoto>();
+  acceptances: (TermsAcceptance & { id?: string })[] = [];
 
   private unitKey(b: Booking) {
     return `${b.serviceDate}|${b.propertyId}|${(b.buildingLabel || "-").toUpperCase()}|${b.unitLabel.toUpperCase()}|${b.uid}`;
   }
 
   async getUser(uid: string) { return clone(this.users.get(uid) ?? null); }
+  async recordTermsAcceptance(rec: TermsAcceptance, id?: string) {
+    if (id && this.acceptances.some((a) => a.id === id)) return;
+    this.acceptances.push({ ...rec, id });
+  }
   async setRegistrationTerms(uid: string, version: string, acceptedAt: string) {
     const u = this.users.get(uid)!;
     u.registrationTerms = { version, acceptedAt };

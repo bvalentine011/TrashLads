@@ -90,6 +90,12 @@ service cloud.firestore {
     match /webhookEvents/{eventId} { allow read, write: if false; }
     match /emailLog/{key} { allow read, write: if false; }
 
+    // Permanent history of terms acceptances. Written only by the server; never edited or deleted.
+    match /termsAcceptances/{id} {
+      allow read: if isOwner() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow write: if false;
+    }
+
     // Proof-of-pickup photos: only that customer and the owner can see them; only the server writes them.
     match /pickupPhotos/{bookingId} {
       allow read: if isOwner() || (signedIn() && resource.data.uid == request.auth.uid);

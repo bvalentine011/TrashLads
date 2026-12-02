@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useData } from "../data/DataContext";
 import type { EmailPrefs, Property } from "../data/types";
 import { api } from "../payments/api";
@@ -51,7 +51,7 @@ export function Account() {
       <div className="split">
         <div>
           <h1 className="page-title">Account</h1>
-          <p className="page-sub">{user?.email}</p>
+          <p className="page-sub">{user?.email} · <Link to="/terms">Terms and Conditions</Link></p>
         </div>
         <button className="btn btn-outline" onClick={async () => { await data.signOut(); nav("/"); }}>Sign out</button>
       </div>

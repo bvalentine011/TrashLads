@@ -15,7 +15,15 @@ export const SCHEDULE = {
   closedDates: ["2026-11-26", "2026-11-27", "2026-12-24", "2026-12-25", "2027-01-01"] as readonly string[],
   closedReasons: { "2026-11-26": "Thanksgiving", "2026-11-27": "Holiday", "2026-12-24": "Holiday", "2026-12-25": "Christmas", "2027-01-01": "New Year's Day" } as Record<string, string>,
 };
-export const TERMS = { registrationTermsVersion: "2026-11-01" };
+/** The Trash Lads Terms and Conditions. Keep in step with TERMS in functions/src/config.ts. */
+export const TERMS = {
+  registrationTermsVersion: "1.0",
+  documentVersion: "1.0",
+  effectiveDate: "December 2, 2026",
+  /** Exact checkbox wording; the server stores the same text with each acceptance. */
+  registrationStatement: "I have read and agree to the Trash Lads Terms and Conditions.",
+  checkoutStatement: "I agree to the applicable Trash Lads service terms, cancellation policy, and refund policy.",
+};
 
 export const totalFor = (bags: number) => PRICING.baseFeeCents + PRICING.perBagCents * bags;
 

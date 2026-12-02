@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { createBrowserRouter, Link, RouterProvider } from "react-router-dom";
+import { createBrowserRouter, Navigate, Link, RouterProvider } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { RequireAuth } from "./components/RequireAuth";
 import { DataProvider } from "./data/DataContext";
@@ -19,7 +19,7 @@ import { OwnerSupport } from "./screens/OwnerSupport";
 import { Pickups } from "./screens/Pickups";
 import { Review } from "./screens/Review";
 import { SignIn } from "./screens/SignIn";
-import { AccountTerms, ServiceTerms } from "./screens/Terms";
+import { TermsAndConditions } from "./screens/Terms";
 import "./styles/app.css";
 
 async function pickSource(): Promise<DataSource> {
@@ -45,8 +45,8 @@ const router = createBrowserRouter([
       { path: "/owner/support", element: <RequireAuth owner><OwnerSupport /></RequireAuth> },
       { path: "/owner/communities", element: <RequireAuth owner><OwnerCommunities /></RequireAuth> },
       { path: "/owner/customers", element: <RequireAuth owner><OwnerCustomers /></RequireAuth> },
-      { path: "/terms", element: <AccountTerms /> },
-      { path: "/service-terms", element: <ServiceTerms /> },
+      { path: "/terms", element: <TermsAndConditions /> },
+      { path: "/service-terms", element: <Navigate to="/terms#service" replace /> },
       { path: "*", element: <div className="card empty"><p>Page not found</p><p><Link to="/">Go to the home page</Link></p></div> },
     ],
   },

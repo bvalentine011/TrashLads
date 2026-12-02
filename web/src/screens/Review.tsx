@@ -61,7 +61,7 @@ export function Review() {
             {data.mode === "demo" ? (
               <DemoCheckout draft={draft} total={total} onConfirmed={done} onBack={back} />
             ) : (
-              <CheckoutPayment draft={draft} serviceTermsHref="/service-terms" onConfirmed={done} onBackToBooking={back} />
+              <CheckoutPayment draft={draft} serviceTermsHref="/terms#service" onConfirmed={done} onBackToBooking={back} />
             )}
           </section>
         </div>
@@ -113,7 +113,7 @@ function DemoCheckout({ draft, total, onConfirmed, onBack }: { draft: BookingDra
       </label>
       <label className="tl-pay-check">
         <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} disabled={busy} />
-        <span>I agree to the <Link to="/service-terms" target="_blank">pickup service terms</Link>, including the cancellation and refund policy: cancel before 5 PM on the pickup date for a full refund.</span>
+        <span>I agree to the applicable Trash Lads <Link to="/terms#service" target="_blank">service terms, cancellation policy, and refund policy</Link>.</span>
       </label>
       {error && <p className="tl-pay-error" role="alert">{error}</p>}
       <button className="tl-pay-button" disabled={busy || !terms}>{busy ? "Processing…" : `Pay ${money(total)} and book`}</button>

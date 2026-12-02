@@ -29,6 +29,35 @@ describe("createBookingPayment: server-side checks", () => {
     await expect(createBookingPayment(ctx, newbie, bookingRequest())).resolves.toBeTruthy();
   });
 
+  it("keeps a permanent record of each terms acceptance, with the order for checkouts", async () => {
+    const { ctx, store } = setup();
+    const newbie = addUser(store, "u_rec", false);
+    await acceptRegistrationTerms(ctx, newbie, TERMS.registrationTermsVersion);
+    const req = bookingRequest();
+    const { bookingId } = await createBookingPayment(ctx, newbie, req);
+    await createBookingPayment(ctx, newbie, req); // a retry of the same checkout
+    const mine = store.acceptances.filter((a) => a.uid === "u_rec");
+    expect(mine).toHaveLength(2);
+    expect(mine[0]).toMatchObject({
+      documentType: "terms_and_conditions", documentVersion: "1.0",
+      statement: "I have read and agree to the Trash Lads Terms and Conditions.",
+    });
+    expect(mine[1]).toMatchObject({
+      documentType: "service_terms", documentVersion: "1.0", orderId: bookingId,
+      statement: "I agree to the applicable Trash Lads service terms, cancellation policy, and refund policy.",
+    });
+    expect(Date.parse(mine[1].acceptedAt)).not.toBeNaN();
+  });
+
+  it("asks customers who accepted an older version to accept the current one", async () => {
+    const { ctx, store } = setup();
+    const old = addUser(store, "u_old", true);
+    store.users.get("u_old")!.registrationTerms = { version: "2026-11-01", acceptedAt: "2026-11-20T00:00:00Z" };
+    await expect(createBookingPayment(ctx, old, bookingRequest())).rejects.toMatchObject({ reason: "registration-terms-required" });
+    await acceptRegistrationTerms(ctx, old, "1.0");
+    await expect(createBookingPayment(ctx, old, bookingRequest())).resolves.toBeTruthy();
+  });
+
   it("requires the separate service terms and the placement rules", async () => {
     const { ctx, resident } = setup();
     await expect(createBookingPayment(ctx, resident, bookingRequest({ acceptedServiceTermsVersion: undefined }))).rejects.toMatchObject({ reason: "service-terms-required" });

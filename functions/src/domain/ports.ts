@@ -7,6 +7,11 @@ import type { AuditEntry, Booking, BookingStatus, Property, RefundRequest, UserR
 export interface Store {
   getUser(uid: string): Promise<UserRecord | null>;
   setRegistrationTerms(uid: string, version: string, acceptedAt: string): Promise<void>;
+  /**
+   * Appends to the permanent acceptance history. Never updates or deletes. With an `id`,
+   * a retry of the same acceptance is ignored instead of recorded twice.
+   */
+  recordTermsAcceptance(rec: TermsAcceptance, id?: string): Promise<void>;
   /** Atomic: saves the id only if the user has none yet; returns the id that ended up stored. */
   setStripeCustomerIdIfMissing(uid: string, customerId: string): Promise<string>;
 
@@ -134,4 +139,16 @@ export interface PaymentGateway {
   /** Marks a saved method so the Payment Element shows it at future checkouts. */
   allowRedisplay(paymentMethodId: string): Promise<void>;
   detachPaymentMethod(id: string): Promise<void>;
+}
+
+export interface TermsAcceptance {
+  uid: string;
+  /** "terms_and_conditions" at sign-up; "service_terms" (service, cancellation and refund policy) at checkout. */
+  documentType: "terms_and_conditions" | "service_terms";
+  documentVersion: string;
+  acceptedAt: string;
+  /** The booking, for checkout acceptances. */
+  orderId?: string;
+  /** The exact checkbox wording the customer agreed to. */
+  statement: string;
 }

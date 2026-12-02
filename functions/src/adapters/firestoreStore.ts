@@ -1,7 +1,7 @@
 import type { Firestore, Transaction } from "firebase-admin/firestore";
 import { FieldValue } from "firebase-admin/firestore";
 import { AppError } from "../domain/errors";
-import type { PickupPhoto, Store } from "../domain/ports";
+import type { PickupPhoto, Store, TermsAcceptance } from "../domain/ports";
 import { ACTIVE_STATUSES, type AuditEntry, type Booking, type BookingStatus, type Property, type RefundRequest, type UserRecord } from "../domain/types";
 
 /**
@@ -13,6 +13,7 @@ import { ACTIVE_STATUSES, type AuditEntry, type Booking, type BookingStatus, typ
  *   unitNights/{date__prop__bldg__unit__uid}   one active booking per account, unit and night
  *   refundRequests/{id}
  *   webhookEvents/{stripeEventId}   idempotency ledger
+ *   termsAcceptances/{auto}         permanent history of terms acceptances (server-only, append-only)
  *   pickupPhotos/{bookingId}        proof-of-pickup JPEG (readable by that customer and the owner)
  *   auditLog/{auto}
  */
@@ -42,6 +43,20 @@ export class FirestoreStore implements Store {
   async getUser(uid: string): Promise<UserRecord | null> {
     const s = await this.users().doc(uid).get();
     return s.exists ? ({ uid, ...s.data() } as UserRecord) : null;
+  }
+
+  async recordTermsAcceptance(rec: TermsAcceptance, id?: string): Promise<void> {
+    const col = this.db.collection("termsAcceptances");
+    const clean = Object.fromEntries(Object.entries(rec).filter(([, v]) => v !== undefined));
+    if (!id) {
+      await col.add(clean);
+      return;
+    }
+    try {
+      await col.doc(id).create(clean);
+    } catch (err) {
+      if ((err as { code?: number }).code !== 6) throw err; // 6 = ALREADY_EXISTS: this acceptance is already recorded
+    }
   }
 
   async setRegistrationTerms(uid: string, version: string, acceptedAt: string): Promise<void> {

@@ -6,7 +6,7 @@ import type { Booking, Property } from "../domain/types";
 import { priceFor, type PriceBreakdown } from "../pricing";
 import type { Caller, Ctx } from "./context";
 import { ensureStripeCustomer } from "./customers";
-import { requireCurrentRegistrationTerms } from "./terms";
+import { requireCurrentRegistrationTerms, STATEMENTS } from "./terms";
 
 export interface CreateBookingPaymentRequest {
   /** A random id the client creates once per checkout, so retries never double-book. */
@@ -84,7 +84,7 @@ export function validateRequest(req: unknown, now: Date): CreateBookingPaymentRe
   if (email === null || (email && !EMAIL_RE.test(email))) throw bad("Enter a valid email or leave it blank.");
 
   if (r.acceptedServiceTermsVersion !== TERMS.serviceTermsVersion) {
-    throw new AppError("failed-precondition", "Accept the pickup service terms to continue.", "service-terms-required");
+    throw new AppError("failed-precondition", "Agree to the service terms, cancellation policy, and refund policy to continue.", "service-terms-required");
   }
   if (r.acceptedPlacementPolicy !== true) {
     throw new AppError("failed-precondition", "Agree to the trash placement rules to continue.", "placement-policy-required");
@@ -172,6 +172,13 @@ export async function createBookingPayment(ctx: Ctx, caller: Caller, raw: unknow
   };
 
   await ctx.store.reserveBooking(booking, { maxStops: CAPACITY.maxStopsPerNight, maxBags: CAPACITY.maxBagsPerNight });
+  await ctx.store.recordTermsAcceptance(
+    {
+      uid: caller.uid, documentType: "service_terms", documentVersion: req.acceptedServiceTermsVersion,
+      acceptedAt: nowIso, orderId: bookingId, statement: STATEMENTS.checkout,
+    },
+    `${bookingId}_service_terms`,
+  );
 
   let intent;
   try {

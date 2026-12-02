@@ -1,8 +1,8 @@
 import { useState } from "react";
+import { TERMS } from "../data/rules";
 import { api, errorMessage } from "./api";
 
-/** Keep in step with TERMS.registrationTermsVersion in functions/src/config.ts. */
-export const REGISTRATION_TERMS_VERSION = "2026-11-01";
+export const REGISTRATION_TERMS_VERSION = TERMS.registrationTermsVersion;
 
 /**
  * Shown at sign-up, and again at checkout if the account terms changed since the
@@ -28,11 +28,11 @@ export function RegistrationTermsPrompt({ onAccepted, termsHref = "/terms" }: { 
 
   return (
     <div className="tl-pay">
-      <p>Before you book, review and accept the Trash Lad account terms.</p>
+      <p>Before you book, review and accept the Trash Lads Terms and Conditions.</p>
       <label className="tl-pay-check">
         <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
         <span>
-          I've read and agree to the <a href={termsHref} target="_blank" rel="noreferrer">Trash Lad account terms</a> and privacy policy.
+          I have read and agree to the <a href={termsHref} target="_blank" rel="noreferrer">Trash Lads Terms and Conditions</a>.
         </span>
       </label>
       {error && <p role="alert" className="tl-pay-error">{error}</p>}

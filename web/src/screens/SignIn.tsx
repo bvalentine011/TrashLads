@@ -39,7 +39,7 @@ export function SignIn() {
       if (f.name.trim().length < 2) return setError("Enter your name.");
       if (f.phone.replace(/\D/g, "").length < 10) return setError("Enter a 10-digit phone number.");
       if (f.password.length < 8) return setError("Use a password with at least 8 characters.");
-      if (!terms) return setError("Accept the account terms to create an account.");
+      if (!terms) return setError("Check the box to agree to the Trash Lads Terms and Conditions.");
     }
     setBusy(true);
     try {
@@ -108,7 +108,7 @@ export function SignIn() {
         {mode === "up" && (
           <label className="check">
             <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} />
-            <span>I agree to the <Link to="/terms" target="_blank">Trash Lads account terms</Link> and privacy policy.</span>
+            <span>I have read and agree to the <Link to="/terms" target="_blank">Trash Lads Terms and Conditions</Link>.</span>
           </label>
         )}
         {error && <p className="alert" role="alert">{error}</p>}
@@ -126,6 +126,7 @@ export function SignIn() {
             <button type="button" className="btn-ghost" onClick={() => setMode("in")}>Back to sign in</button>
           )}
         </div>
+        <p className="muted small" style={{ textAlign: "center" }}><Link to="/terms">Terms and Conditions</Link></p>
       </form>
     </div>
   );

@@ -353,3 +353,10 @@ dialog::backdrop { background: rgb(16 42 38 / .55); }
 .cust-detail dd { margin: 0; overflow-wrap: anywhere; }
 .cust-detail a { color: var(--forest); font-weight: 700; }
 .cust-actions { padding: .5rem 1rem 1rem; }
+
+/* Terms and Conditions */
+.terms h3.sec-title { font-size: 1.05rem; margin-top: .4rem; }
+.terms-part { font-size: 1.3rem; color: var(--forest); margin: .6rem 0 0; padding-top: .9rem; border-top: 1px solid var(--line); }
+.terms-glance { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 1rem 1.1rem; }
+.terms-glance ul { margin: .5rem 0 .6rem; padding-left: 1.1rem; display: grid; gap: .35rem; }
+#service { scroll-margin-top: 1rem; }

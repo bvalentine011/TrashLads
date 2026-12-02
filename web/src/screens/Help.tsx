@@ -53,7 +53,7 @@ export function Help() {
     <div className="stack" style={{ gap: "2rem" }}>
       <div>
         <h1 className="page-title">Help</h1>
-        <p className="page-sub">Answers to common questions, and a way to reach us when something goes wrong.</p>
+        <p className="page-sub">Answers to common questions, and a way to reach us when something goes wrong. See the <Link to="/terms">Terms and Conditions</Link> for our full service, cancellation and refund terms.</p>
       </div>
 
       <section aria-labelledby="faq-h" className="card pad">
