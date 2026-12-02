@@ -12,6 +12,12 @@
     "buildings": []
   },
   {
+    "id": "wes-house",
+    "name": "Wes' House",
+    "placementStartMinutes": 1020,
+    "buildings": []
+  },
+  {
     "id": "sample-commons",
     "name": "Sample Commons",
     "enabled": false,
