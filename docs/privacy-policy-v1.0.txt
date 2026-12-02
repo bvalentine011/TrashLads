@@ -1,0 +1,205 @@
+TRASH LADS — PRIVACY POLICY
+
+Version: 1.0
+Effective Date: Pending confirmation
+
+1. Introduction and Scope
+
+Trash Lads respects your privacy and is committed to protecting your personal information.
+
+This Privacy Policy describes how Trash Lads collects, uses, stores, protects, and shares personal information when individuals access our mobile application, website, or doorstep waste collection services.
+
+This policy applies to customers, porters, and other individuals who interact with Trash Lads services.
+
+2. Information We Collect
+
+Trash Lads may collect the following information:
+
+- First and last name.
+- Email address.
+- Required mobile phone number.
+- Account authentication information.
+- Residential address, apartment community, and unit number.
+- Payment and transaction information.
+- Pickup requests and service history.
+- Customer support communications.
+- Pickup confirmation photographs.
+- Device information and notification preferences.
+
+Customers must provide a valid email address and mobile phone number to facilitate account management, service notifications, transaction confirmations, refund updates, and customer support.
+
+Promotional communications through email, text messages, and push notifications are subject to applicable consent requirements. Customers may unsubscribe from promotional communications without losing access to essential service-related communications.
+
+3. How We Use Your Information
+
+Trash Lads uses personal information for the following purposes:
+
+- Creating, managing, and securing customer accounts.
+- Scheduling, assigning, and completing trash pickup requests.
+- Processing payments, refunds, and transaction confirmations.
+- Providing customer support and resolving service-related disputes.
+- Sending pickup reminders, arrival notifications, and service completion confirmations.
+- Sending promotional offers, discounts, and announcements through email, text messages, and push notifications, subject to applicable consent requirements.
+- Improving application functionality and service quality.
+- Preventing fraud, unauthorized access, and misuse of our services.
+- Complying with applicable legal and regulatory obligations.
+
+Customers may manage their promotional communication preferences through their account settings and unsubscribe from marketing communications at any time. Opting out of marketing communications does not affect eligibility for Trash Lads services.
+
+4. GPS and Location Information
+
+Trash Lads collects GPS location information from authorized porters during active service hours to facilitate waste collection operations.
+
+Porter location information is used to:
+
+- Verify arrival at participating residential communities.
+- Automatically assign pickup requests.
+- Send property-specific arrival notifications to customers.
+- Improve route efficiency and service coordination.
+- Verify service activity and investigate service-related disputes.
+
+Trash Lads does not require access to customers' device GPS locations. Customer pickup locations are determined using their registered residential addresses, apartment communities, and unit numbers.
+
+Porter location tracking is limited to active service periods and may operate in the background when necessary to perform assigned duties.
+
+Location information is not sold to advertisers or used for unrelated advertising purposes.
+
+5. Payment Processing and Financial Information
+
+Trash Lads uses Stripe, a third-party payment processing provider, to securely process customer payments, refunds, and recurring subscription payments, where applicable.
+
+Payment card information is collected and processed directly by Stripe. Trash Lads does not directly store full credit card numbers or card security codes.
+
+Trash Lads may retain limited transaction information, including:
+
+- Transaction identification numbers.
+- Payment amounts and dates.
+- Payment and refund statuses.
+- Payment method type and the last four digits of a payment card.
+- Billing and subscription history.
+
+This information is used for transaction verification, customer support, accounting, fraud prevention, and compliance with applicable legal obligations.
+
+Customers may manage or remove saved payment methods through their account settings, subject to applicable payment obligations.
+
+Stripe's processing of personal and financial information is governed by its own Privacy Policy, available at https://stripe.com/privacy.
+
+6. Pickup Photographs and Proof of Service
+
+Trash Lads requires authorized porters to capture photographs following completed waste collection services as proof of pickup.
+
+These photographs are used to verify service completion, provide customers with pickup confirmation, maintain service quality, and resolve service-related disputes.
+
+Porters are instructed to avoid capturing individuals, residential interiors, and unrelated personal belongings.
+
+Pickup photographs are securely stored and retained for 90 days following service completion, after which they are automatically deleted, unless extended retention is necessary to resolve an active dispute, investigate a claim, or comply with legal obligations.
+
+Access to pickup photographs is restricted to the associated customer, authorized Trash Lads personnel, and service providers with a legitimate operational need.
+
+Pickup photographs are not used for advertising or promotional purposes without separate authorization.
+
+7. Customer and Porter Communications
+
+Trash Lads facilitates communication between customers and authorized porters to coordinate pickups, confirm service instructions, and resolve service-related issues.
+
+Customers and porters may communicate through direct phone calls and text messages using their actual phone numbers.
+
+By requesting or accepting a pickup, customers and porters acknowledge that their phone numbers may be shared with one another when necessary to complete the requested service.
+
+Phone numbers shared for service-related purposes must not be used for unauthorized marketing, harassment, solicitation, or unrelated personal communication.
+
+Trash Lads may retain communication records available through its systems for customer support, dispute resolution, service verification, and safety purposes.
+
+Customers and porters may report inappropriate communications through the Trash Lads customer support system.
+
+8. Third-Party Services and Data Sharing
+
+Trash Lads is committed to protecting customer privacy. Trash Lads will never sell customers' personal information to advertisers, data brokers, or other third parties.
+
+Trash Lads may share limited personal information with authorized third parties when necessary to provide, maintain, and secure its services.
+
+These third parties may include:
+
+- Stripe for payment processing and refunds.
+- Cloud hosting and database providers.
+- Email, text messaging, and push notification providers.
+- Authorized porters responsible for completing pickup requests.
+- Customer support and application security providers.
+- Government authorities when disclosure is legally required.
+
+Information shared with service providers is limited to what is reasonably necessary to perform their authorized functions.
+
+Trash Lads requires its service providers to protect personal information and restrict its use to authorized purposes.
+
+Customer phone numbers, email addresses, residential addresses, payment information, and service history will never be sold.
+
+Trash Lads does not authorize third parties to use customer information for their own unrelated advertising or marketing purposes.
+
+9. Data Retention and Security
+
+Trash Lads retains personal information only for as long as reasonably necessary to provide services, maintain business records, resolve disputes, and comply with applicable legal obligations.
+
+The following retention periods apply:
+
+- Customer pickup and service history: three years.
+- Pickup photographs: 90 days.
+- Porter GPS location history: 30 days.
+- Customer account information: while the account remains active, subject to applicable retention requirements.
+- Financial and transaction records: as required by applicable accounting, tax, and legal obligations.
+
+Information may be retained beyond these periods when necessary to resolve active disputes, investigate fraud, or comply with legal obligations.
+
+Trash Lads uses reasonable administrative, technical, and organizational safeguards to protect personal information, including secure authentication, encryption, restricted access, and secure data storage.
+
+Personal information is securely deleted or anonymized when it is no longer required.
+
+Although Trash Lads takes reasonable precautions to protect personal information, no electronic storage or transmission system can guarantee absolute security.
+
+10. Customer Privacy Rights and Account Deletion
+
+Trash Lads respects customers' rights to access, manage, correct, and request deletion of their personal information.
+
+Customers may:
+
+- View and update their personal information.
+- Manage their communication and marketing preferences.
+- Request access to their personal information.
+- Request corrections to inaccurate information.
+- Permanently delete their accounts through the application's account settings.
+- Contact customer support regarding privacy-related concerns.
+
+Upon account deletion, Trash Lads will deactivate the customer's account and delete or anonymize associated personal information, except where retention is reasonably necessary for outstanding transactions, dispute resolution, fraud prevention, or applicable legal obligations.
+
+Customers will be informed of the consequences of account deletion before confirming their request.
+
+Account deletion will not automatically eliminate outstanding payment obligations.
+
+Trash Lads will not discriminate against customers for exercising applicable privacy rights.
+
+11. Children's Privacy and Age Requirements
+
+Trash Lads services are intended for individuals who are 18 years of age or older.
+
+Individuals under the age of 18 are not permitted to create accounts, request services, or make payments through the Trash Lads application.
+
+Trash Lads does not knowingly collect personal information from individuals under the age of 18.
+
+If Trash Lads becomes aware that personal information has been collected from an individual under the age of 18, appropriate steps will be taken to remove that information and terminate the associated account, subject to applicable legal obligations.
+
+Parents or legal guardians who believe their child's personal information has been collected may contact Trash Lads customer support to request its removal.
+
+12. Privacy Policy Updates and Contact Information
+
+Trash Lads may update this Privacy Policy periodically to reflect changes in business operations, technology, services, or applicable legal requirements.
+
+Customers will be notified of material changes through email, in-app notifications, or other appropriate communication channels.
+
+The current Privacy Policy will remain accessible through the Trash Lads application and website.
+
+For questions, concerns, privacy-related complaints, or requests regarding personal information, customers may contact:
+
+Trash Lads
+
+Customer Support and Privacy Inquiries: support@trashlads.com
+
+General Business Inquiries: hello@trashlads.com

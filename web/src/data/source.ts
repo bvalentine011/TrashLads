@@ -10,6 +10,8 @@ export interface SignUpInput {
   password: string;
   /** Account terms version the person ticked at sign-up. */
   acceptedTermsVersion: string;
+  /** Ticked "I am 18 years of age or older." */
+  ageConfirmed: boolean;
 }
 
 /**
@@ -25,7 +27,9 @@ export interface DataSource {
   signUp(input: SignUpInput): Promise<void>;
   signOut(): Promise<void>;
   sendPasswordReset(email: string): Promise<void>;
-  acceptRegistrationTerms(version: string): Promise<void>;
+  acceptRegistrationTerms(version: string, ageConfirmed: boolean): Promise<void>;
+  /** Permanently deletes the signed-in customer's account. Needs their password again. */
+  deleteAccount(password: string): Promise<void>;
   updateProfile(patch: { name?: string; phone?: string; defaults?: SessionUser["defaults"]; emailPrefs?: SessionUser["emailPrefs"] }): Promise<void>;
 
   listProperties(): Promise<Property[]>;

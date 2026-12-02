@@ -1,15 +1,22 @@
 import { TERMS } from "../config";
+import { AppError } from "../domain/errors";
+import type { Caller, Ctx } from "./context";
 
 /** The exact checkbox wording customers agree to (shown in the app and stored with each acceptance). */
 export const STATEMENTS = {
   registration: "I have read and agree to the Trash Lads Terms and Conditions.",
   checkout: "I agree to the applicable Trash Lads service terms, cancellation policy, and refund policy.",
+  age: "I am 18 years of age or older.",
 } as const;
-import { AppError } from "../domain/errors";
-import type { Caller, Ctx } from "./context";
 
-/** Called at sign-up (and whenever the registration terms version changes). */
-export async function acceptRegistrationTerms(ctx: Ctx, caller: Caller, version: unknown): Promise<{ version: string }> {
+/**
+ * Called at sign-up (and whenever the terms version changes). Customers must also confirm
+ * they're 18 or older (Privacy Policy, Section 11); both are recorded together.
+ */
+export async function acceptRegistrationTerms(ctx: Ctx, caller: Caller, version: unknown, ageConfirmed?: unknown): Promise<{ version: string }> {
+  if (ageConfirmed !== true) {
+    throw new AppError("failed-precondition", "You must be 18 or older to use Trash Lads.", "age-required");
+  }
   if (version !== TERMS.registrationTermsVersion) {
     throw new AppError("failed-precondition", "These terms are out of date. Reload and try again.", "terms-outdated");
   }
@@ -18,7 +25,8 @@ export async function acceptRegistrationTerms(ctx: Ctx, caller: Caller, version:
   const acceptedAt = ctx.now().toISOString();
   await ctx.store.setRegistrationTerms(caller.uid, version, acceptedAt);
   await ctx.store.recordTermsAcceptance({
-    uid: caller.uid, documentType: "terms_and_conditions", documentVersion: version, acceptedAt, statement: STATEMENTS.registration,
+    uid: caller.uid, documentType: "terms_and_conditions", documentVersion: version, acceptedAt,
+    statement: `${STATEMENTS.registration} ${STATEMENTS.age}`, ageConfirmed: true,
   });
   await ctx.store.audit({ at: acceptedAt, actor: caller.uid, action: "registration-terms-accepted", detail: { version } });
   return { version };

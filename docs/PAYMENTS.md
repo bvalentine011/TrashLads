@@ -138,7 +138,9 @@ Also before launch:
   owner's changes to 5 PM (Section 6) and 30 lb (Section 5), plus account and pickup sections 10–15. The interim
   v1.0 is archived at /terms/1.0. Have the lawyer confirm the 5 PM / 30 lb changes and sections 10–15.
 - Every acceptance is kept permanently in `termsAcceptances` (customer, document type, version, time, exact checkbox wording, and the booking id for checkouts). Server-written only; never edited or deleted.
-- /privacy is reserved; publish the Privacy Policy there once it is approved (don't publish a draft).
+- Privacy Policy v1.0 (effective Dec 2, 2026) is live at /privacy, word for word from docs/privacy-policy-v1.0.txt (owner confirmed lawyer-approved).
+  App matches it with: delete account (Account settings), promotions switch (off by default), 18+ confirmation at sign-up.
+  Known gaps vs the policy: photos are deleted after 30 days (policy says 90); no porter GPS, SMS, push or subscriptions yet; support@trashlads.com needs a forwarder.
 - Add a privacy policy page (sign-up already mentions one) and have the lawyer review it.
 - Decide on sales tax with an accountant. `PRICING.taxRateBasisPoints` is 0, and Stripe Tax is the recommended way to add it.
 - Bump the terms versions in `config.ts` and `RegistrationTerms.tsx` whenever the text changes.

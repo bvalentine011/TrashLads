@@ -201,14 +201,3 @@ function TermsV1_1() {
     </article>
   );
 }
-
-/** Reserved for the Trash Lads Privacy Policy, which will be supplied separately once approved. */
-export function PrivacyPolicy() {
-  return (
-    <article className="card pad stack" style={{ maxWidth: 760 }}>
-      <h1 className="page-title">Trash Lads Privacy Policy</h1>
-      <p>Our privacy policy is being finalized and will be posted here.</p>
-      <p className="muted">Until then, see sections 11 and 12 of the <Link to="/terms">Terms and Conditions</Link> for how we handle payments and your information.</p>
-    </article>
-  );
-}

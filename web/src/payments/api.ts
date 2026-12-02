@@ -57,7 +57,7 @@ export interface SavedCard {
 }
 
 export const api = {
-  acceptTerms: call<{ version: string }, { version: string }>("acceptTerms"),
+  acceptTerms: call<{ version: string; ageConfirmed: boolean }, { version: string }>("acceptTerms"),
   getCheckoutSetup: call<Record<string, never>, CheckoutSetup>("getCheckoutSetup"),
   startBookingPayment: call<StartBookingPaymentRequest, StartBookingPaymentResult>("startBookingPayment"),
   cancelMyBooking: call<{ bookingId: string }, { canceled: boolean; refundRequestId?: string; reason?: string }>("cancelMyBooking"),

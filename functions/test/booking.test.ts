@@ -24,15 +24,15 @@ describe("createBookingPayment: server-side checks", () => {
     const { ctx, store } = setup();
     const newbie = addUser(store, "u_new", false);
     await expect(createBookingPayment(ctx, newbie, bookingRequest())).rejects.toMatchObject({ reason: "registration-terms-required" });
-    await expect(acceptRegistrationTerms(ctx, newbie, "2020-01-01")).rejects.toMatchObject({ reason: "terms-outdated" });
-    await acceptRegistrationTerms(ctx, newbie, TERMS.registrationTermsVersion);
+    await expect(acceptRegistrationTerms(ctx, newbie, "2020-01-01", true)).rejects.toMatchObject({ reason: "terms-outdated" });
+    await acceptRegistrationTerms(ctx, newbie, TERMS.registrationTermsVersion, true);
     await expect(createBookingPayment(ctx, newbie, bookingRequest())).resolves.toBeTruthy();
   });
 
   it("keeps a permanent record of each terms acceptance, with the order for checkouts", async () => {
     const { ctx, store } = setup();
     const newbie = addUser(store, "u_rec", false);
-    await acceptRegistrationTerms(ctx, newbie, TERMS.registrationTermsVersion);
+    await acceptRegistrationTerms(ctx, newbie, TERMS.registrationTermsVersion, true);
     const req = bookingRequest();
     const { bookingId } = await createBookingPayment(ctx, newbie, req);
     await createBookingPayment(ctx, newbie, req); // a retry of the same checkout
@@ -40,7 +40,8 @@ describe("createBookingPayment: server-side checks", () => {
     expect(mine).toHaveLength(2);
     expect(mine[0]).toMatchObject({
       documentType: "terms_and_conditions", documentVersion: TERMS.documentVersion,
-      statement: "I have read and agree to the Trash Lads Terms and Conditions.",
+      statement: "I have read and agree to the Trash Lads Terms and Conditions. I am 18 years of age or older.",
+      ageConfirmed: true,
     });
     expect(mine[1]).toMatchObject({
       documentType: "service_terms", documentVersion: TERMS.documentVersion, orderId: bookingId,
@@ -49,13 +50,22 @@ describe("createBookingPayment: server-side checks", () => {
     expect(Date.parse(mine[1].acceptedAt)).not.toBeNaN();
   });
 
+  it("requires confirming 18 or older with the terms", async () => {
+    const { ctx, store } = setup();
+    const kid = addUser(store, "u_age", false);
+    await expect(acceptRegistrationTerms(ctx, kid, TERMS.registrationTermsVersion)).rejects.toMatchObject({ reason: "age-required" });
+    await expect(acceptRegistrationTerms(ctx, kid, TERMS.registrationTermsVersion, "yes")).rejects.toMatchObject({ reason: "age-required" });
+    expect(store.acceptances.filter((a) => a.uid === "u_age")).toHaveLength(0);
+    await expect(createBookingPayment(ctx, kid, bookingRequest())).rejects.toMatchObject({ reason: "registration-terms-required" });
+  });
+
   it("asks customers who accepted an older version to accept the current one", async () => {
     const { ctx, store } = setup();
     const old = addUser(store, "u_old", true);
     store.users.get("u_old")!.registrationTerms = { version: "1.0", acceptedAt: "2026-12-02T17:01:32Z" };
     await expect(createBookingPayment(ctx, old, bookingRequest())).rejects.toMatchObject({ reason: "registration-terms-required" });
-    await expect(acceptRegistrationTerms(ctx, old, "1.0")).rejects.toMatchObject({ reason: "terms-outdated" });
-    await acceptRegistrationTerms(ctx, old, "1.1");
+    await expect(acceptRegistrationTerms(ctx, old, "1.0", true)).rejects.toMatchObject({ reason: "terms-outdated" });
+    await acceptRegistrationTerms(ctx, old, "1.1", true);
     await expect(createBookingPayment(ctx, old, bookingRequest())).resolves.toBeTruthy();
   });
 

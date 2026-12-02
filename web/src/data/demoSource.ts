@@ -144,6 +144,7 @@ export function createDemoSource(): DataSource {
     },
     async signUp(input: SignUpInput) {
       await wait();
+      if (!input.ageConfirmed) throw new Error("You must be 18 or older to create an account.");
       if ([...users.values()].some((u) => u.email === input.email)) throw new Error("An account with that email already exists.");
       const u: SessionUser = { uid: id("demo-user"), email: input.email, name: input.name, phone: input.phone, isOwner: false, registrationTermsVersion: input.acceptedTermsVersion };
       users.set(u.uid, u);
@@ -155,10 +156,22 @@ export function createDemoSource(): DataSource {
     async sendPasswordReset() {
       await wait();
     },
-    async acceptRegistrationTerms(version) {
+    async acceptRegistrationTerms(version, ageConfirmed) {
+      if (!ageConfirmed) throw new Error("You must be 18 or older to use Trash Lads.");
       const u = users.get(me().uid)!;
       u.registrationTermsVersion = version;
       setSession(u);
+    },
+    async deleteAccount(password) {
+      await wait();
+      const u = me();
+      if (u.isOwner) throw new Error("The owner account can't be deleted from the app.");
+      if (!password) throw new Error("That password isn't right. Try again.");
+      const open = [...bookings.values()].filter((b) => b.uid === u.uid && ["pending_payment", "confirmed", "in_progress"].includes(b.status));
+      if (open.length) throw new Error(`You have ${open.length} upcoming pickup${open.length === 1 ? "" : "s"}. Cancel ${open.length === 1 ? "it" : "them"} in My pickups first, or contact support.`);
+      for (const b of bookings.values()) if (b.uid === u.uid) { b.contact = { name: "Deleted customer", phone: "", email: "" }; b.instructions = ""; }
+      users.delete(u.uid);
+      setSession(null);
     },
     async updateProfile(patch) {
       await wait();

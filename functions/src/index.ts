@@ -22,6 +22,7 @@ import { createSaveCardSetup, listSavedCards, preparePaymentElement, removeSaved
 import { acceptRegistrationTerms } from "./services/terms";
 import { handleWebhookEvent } from "./services/webhook";
 import { rescheduleMyBooking } from "./services/reschedule";
+import { deleteMyAccount as deleteAccount } from "./services/account";
 import { ownerSetBookingStatus, ownerStartRoute, purgeExpiredPhotos } from "./services/ownerRoute";
 
 const STRIPE_SECRET_KEY = defineSecret("STRIPE_SECRET_KEY");
@@ -87,7 +88,8 @@ function callable<T>(fn: (ctx: Ctx, caller: Caller, data: any) => Promise<T>) {
   });
 }
 
-export const acceptTerms = callable((ctx, caller, data) => acceptRegistrationTerms(ctx, caller, data.version));
+export const acceptTerms = callable((ctx, caller, data) => acceptRegistrationTerms(ctx, caller, data.version, data.ageConfirmed));
+export const deleteMyAccount = callable((ctx, caller, data) => deleteAccount(ctx, caller, data));
 export const getCheckoutSetup = callable((ctx, caller) => preparePaymentElement(ctx, caller));
 export const startBookingPayment = callable((ctx, caller, data) => createBookingPayment(ctx, caller, data));
 export const cancelMyBooking = callable((ctx, caller, data) => cancelBooking(ctx, caller, data.bookingId));

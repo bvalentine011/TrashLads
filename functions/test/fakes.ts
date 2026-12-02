@@ -59,6 +59,22 @@ export class MemoryStore implements Store {
 
   async listBookingsForDate(d: string) { return clone([...this.bookings.values()].filter((b) => b.serviceDate === d)); }
 
+  async listBookingsForUser(uid: string) {
+    return clone([...this.bookings.values()].filter((b) => b.uid === uid));
+  }
+  async eraseCustomer(uid: string, _email: string | undefined, nowIso: string) {
+    let bookings = 0, photos = 0;
+    for (const b of this.bookings.values()) {
+      if (b.uid !== uid) continue;
+      b.contact = { name: "Deleted customer", phone: "", email: "" };
+      b.instructions = "";
+      b.customerDeletedAt = nowIso;
+      bookings++;
+    }
+    for (const [id, p] of this.photos) if (p.uid === uid) { this.photos.delete(id); photos++; }
+    this.users.delete(uid);
+    return { bookings, photos, emails: 0 };
+  }
   async moveBooking(id: string, uid: string, newDate: string, limits: { maxStops: number; maxBags: number }, nowIso: string) {
     const b = this.bookings.get(id);
     if (!b || b.uid !== uid) throw new AppError("not-found", "Pickup not found.");
@@ -227,8 +243,8 @@ export class FakeGateway implements PaymentGateway {
     if (!m) throw new Error("No such payment method");
     return clone(m);
   }
-  async listCardPaymentMethods(customerId: string) {
-    return [...this.methods.values()].filter((m) => m.customerId === customerId && m.allowRedisplay).map(clone);
+  async listCardPaymentMethods(customerId: string, opts: { all?: boolean } = {}) {
+    return [...this.methods.values()].filter((m) => m.customerId === customerId && (opts.all || m.allowRedisplay)).map(clone);
   }
   async allowRedisplay(id: string) {
     const m = this.methods.get(id);

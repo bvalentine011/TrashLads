@@ -69,6 +69,14 @@ export interface Store {
    * and takes one on the new night (if there's room and the account hasn't booked that unit then).
    */
   moveBooking(bookingId: string, uid: string, newDate: string, limits: { maxStops: number; maxBags: number }, nowIso: string): Promise<Booking>;
+  /** Bookings for one customer (all statuses). */
+  listBookingsForUser(uid: string): Promise<Booking[]>;
+  /**
+   * Account deletion (Privacy Policy, Section 10): deletes the profile, pickup photos and email
+   * log entries, and anonymizes the contact details on bookings, which are kept as service and
+   * financial records. Terms acceptance records are kept.
+   */
+  eraseCustomer(uid: string, email: string | undefined, nowIso: string): Promise<{ bookings: number; photos: number; emails: number }>;
   /** Proof-of-pickup photos, one per booking (a retake replaces it). */
   savePickupPhoto(photo: PickupPhoto): Promise<void>;
   getPickupPhoto(bookingId: string): Promise<PickupPhoto | null>;
@@ -142,7 +150,8 @@ export interface PaymentGateway {
   ): Promise<{ id: string; status: string; amount: number }>;
   createSetupIntent(customerId: string, metadata: Record<string, string>, idempotencyKey: string): Promise<{ id: string; clientSecret: string }>;
   retrievePaymentMethod(id: string): Promise<GatewayPaymentMethod>;
-  listCardPaymentMethods(customerId: string): Promise<GatewayPaymentMethod[]>;
+  /** Saved cards the customer agreed to keep; with `all`, every card attached to the customer. */
+  listCardPaymentMethods(customerId: string, opts?: { all?: boolean }): Promise<GatewayPaymentMethod[]>;
   /** Marks a saved method so the Payment Element shows it at future checkouts. */
   allowRedisplay(paymentMethodId: string): Promise<void>;
   detachPaymentMethod(id: string): Promise<void>;
@@ -158,4 +167,6 @@ export interface TermsAcceptance {
   orderId?: string;
   /** The exact checkbox wording the customer agreed to. */
   statement: string;
+  /** Sign-up: the customer confirmed they're 18 or older. */
+  ageConfirmed?: boolean;
 }

@@ -24,9 +24,11 @@ service cloud.firestore {
         && (!('emailPrefs' in request.resource.data) || validEmailPrefs(request.resource.data.emailPrefs));
     }
     function validEmailPrefs(p) {
-      return p is map && p.keys().hasOnly(['bookingConfirmations', 'pickupPhotos'])
+      return p is map && p.keys().hasOnly(['bookingConfirmations', 'pickupPhotos', 'promotions', 'promotionsUpdatedAt'])
         && (!('bookingConfirmations' in p) || p.bookingConfirmations is bool)
-        && (!('pickupPhotos' in p) || p.pickupPhotos is bool);
+        && (!('pickupPhotos' in p) || p.pickupPhotos is bool)
+        && (!('promotions' in p) || p.promotions is bool)
+        && (!('promotionsUpdatedAt' in p) || p.promotionsUpdatedAt is string);
     }
 
     match /users/{uid} {

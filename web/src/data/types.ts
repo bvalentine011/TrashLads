@@ -103,6 +103,8 @@ export interface SessionUser {
 export interface EmailPrefs {
   bookingConfirmations: boolean;
   pickupPhotos: boolean;
+  /** Offers and announcements. Off unless the customer turns it on (Privacy Policy, Section 3). */
+  promotions: boolean;
 }
 
 export interface BookingDraft {

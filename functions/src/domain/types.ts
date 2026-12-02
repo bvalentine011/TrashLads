@@ -68,6 +68,8 @@ export interface Booking {
   refundState: "none" | "pending" | "partial" | "full";
   disputed?: boolean;
   completedAt?: string;
+  /** Set when the customer deleted their account; contact details are then removed. */
+  customerDeletedAt?: string;
   /** Each time the customer moved this pickup to another night. */
   reschedules?: { from: string; to: string; at: string }[];
   /** Proof-of-pickup photo, required to complete a stop. The image itself is in pickupPhotos/{bookingId}. */

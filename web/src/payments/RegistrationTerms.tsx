@@ -10,6 +10,7 @@ export const REGISTRATION_TERMS_VERSION = TERMS.registrationTermsVersion;
  */
 export function RegistrationTermsPrompt({ onAccepted, termsHref = "/terms" }: { onAccepted: () => void; termsHref?: string }) {
   const [checked, setChecked] = useState(false);
+  const [adult, setAdult] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -17,7 +18,7 @@ export function RegistrationTermsPrompt({ onAccepted, termsHref = "/terms" }: { 
     setBusy(true);
     setError(null);
     try {
-      await api.acceptTerms({ version: REGISTRATION_TERMS_VERSION });
+      await api.acceptTerms({ version: REGISTRATION_TERMS_VERSION, ageConfirmed: adult });
       onAccepted();
     } catch (err) {
       setError(errorMessage(err));
@@ -35,8 +36,12 @@ export function RegistrationTermsPrompt({ onAccepted, termsHref = "/terms" }: { 
           I have read and agree to the <a href={termsHref} target="_blank" rel="noreferrer">Trash Lads Terms and Conditions</a>.
         </span>
       </label>
+      <label className="tl-pay-check">
+        <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} />
+        <span>I am 18 years of age or older.</span>
+      </label>
       {error && <p role="alert" className="tl-pay-error">{error}</p>}
-      <button className="tl-pay-button" onClick={accept} disabled={!checked || busy}>
+      <button className="tl-pay-button" onClick={accept} disabled={!checked || !adult || busy}>
         {busy ? "Saving…" : "Accept and continue"}
       </button>
     </div>

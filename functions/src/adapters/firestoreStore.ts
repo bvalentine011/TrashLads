@@ -120,6 +120,36 @@ export class FirestoreStore implements Store {
     if (unitSnapBookingId === b.id) tx.delete(this.unitNights().doc(unitKey(b)));
   }
 
+  async listBookingsForUser(uid: string): Promise<Booking[]> {
+    const q = await this.bookings().where("uid", "==", uid).get();
+    return q.docs.map((d) => d.data() as Booking);
+  }
+
+  async eraseCustomer(uid: string, email: string | undefined, nowIso: string) {
+    const [bookings, photos, emails] = await Promise.all([
+      this.bookings().where("uid", "==", uid).get(),
+      this.db.collection("pickupPhotos").where("uid", "==", uid).select().get(),
+      email ? this.db.collection("emailLog").where("to", "==", email).select().get() : Promise.resolve(null),
+    ]);
+    const writes: ((b: FirebaseFirestore.WriteBatch) => void)[] = [];
+    for (const d of bookings.docs) {
+      writes.push((b) => b.update(d.ref, {
+        contact: { name: "Deleted customer", phone: "", email: "" },
+        instructions: "",
+        customerDeletedAt: nowIso,
+      }));
+    }
+    for (const d of photos.docs) writes.push((b) => b.delete(d.ref));
+    for (const d of emails?.docs ?? []) writes.push((b) => b.delete(d.ref));
+    writes.push((b) => b.delete(this.db.collection("users").doc(uid)));
+    for (let i = 0; i < writes.length; i += 400) {
+      const batch = this.db.batch();
+      writes.slice(i, i + 400).forEach((w) => w(batch));
+      await batch.commit();
+    }
+    return { bookings: bookings.size, photos: photos.size, emails: emails?.size ?? 0 };
+  }
+
   async moveBooking(bookingId: string, uid: string, newDate: string, limits: { maxStops: number; maxBags: number }, nowIso: string): Promise<Booking> {
     return this.db.runTransaction(async (tx) => {
       const ref = this.bookings().doc(bookingId);

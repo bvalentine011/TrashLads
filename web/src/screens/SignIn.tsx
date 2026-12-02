@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useData } from "../data/DataContext";
 import { DEMO_ACCOUNTS } from "../data/demoSource";
 import { TERMS } from "../data/rules";
@@ -21,9 +21,17 @@ export function SignIn() {
   const [mode, setMode] = useState<"in" | "up" | "reset">("in");
   const [f, setF] = useState({ name: "", email: "", phone: "", password: "" });
   const [terms, setTerms] = useState(false);
+  const [adult, setAdult] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const location = useLocation();
+  const [notice, setNotice] = useState<string | null>(() => {
+    try {
+      const saved = sessionStorage.getItem("tl-notice");
+      if (saved) { sessionStorage.removeItem("tl-notice"); return saved; }
+    } catch { /* storage unavailable */ }
+    return (location.state as { notice?: string } | null)?.notice ?? null;
+  });
 
   useEffect(() => {
     if (user) nav(next ?? (user.isOwner ? "/owner" : "/book"), { replace: true });
@@ -40,11 +48,12 @@ export function SignIn() {
       if (f.phone.replace(/\D/g, "").length < 10) return setError("Enter a 10-digit phone number.");
       if (f.password.length < 8) return setError("Use a password with at least 8 characters.");
       if (!terms) return setError("Check the box to agree to the Trash Lads Terms and Conditions.");
+      if (!adult) return setError("You must be 18 or older to create an account.");
     }
     setBusy(true);
     try {
       if (mode === "in") await data.signIn(f.email, f.password);
-      else if (mode === "up") await data.signUp({ name: f.name.trim(), email: f.email.trim(), phone: f.phone, password: f.password, acceptedTermsVersion: TERMS.registrationTermsVersion });
+      else if (mode === "up") await data.signUp({ name: f.name.trim(), email: f.email.trim(), phone: f.phone, password: f.password, acceptedTermsVersion: TERMS.registrationTermsVersion, ageConfirmed: adult });
       else {
         await data.sendPasswordReset(f.email.trim());
         setNotice("If there's an account for that email, a reset link is on its way.");
@@ -109,6 +118,12 @@ export function SignIn() {
           <label className="check">
             <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} />
             <span>I have read and agree to the <Link to="/terms" target="_blank">Trash Lads Terms and Conditions</Link>.</span>
+          </label>
+        )}
+        {mode === "up" && (
+          <label className="check">
+            <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} />
+            <span>I am 18 years of age or older.</span>
           </label>
         )}
         {error && <p className="alert" role="alert">{error}</p>}

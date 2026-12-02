@@ -1,7 +1,7 @@
 import { initializeApp, type FirebaseApp } from "firebase/app";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
 import {
-  createUserWithEmailAndPassword, getAuth, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile as updateAuthProfile,
+  createUserWithEmailAndPassword, deleteUser, EmailAuthProvider, getAuth, reauthenticateWithCredential, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile as updateAuthProfile,
 } from "firebase/auth";
 import {
   addDoc, Bytes, collection, doc, getDoc, getDocs, getFirestore, onSnapshot, orderBy, query, setDoc, updateDoc, where, documentId,
@@ -65,6 +65,7 @@ export function createFirebaseSource(): DataSource {
             emailPrefs: {
               bookingConfirmations: d.emailPrefs?.bookingConfirmations !== false,
               pickupPhotos: d.emailPrefs?.pickupPhotos !== false,
+              promotions: d.emailPrefs?.promotions === true,
             },
           });
         });
@@ -84,7 +85,7 @@ export function createFirebaseSource(): DataSource {
       await updateAuthProfile(cred.user, { displayName: input.name });
       await setDoc(doc(db, "users", cred.user.uid), { name: input.name, email: input.email, phone: input.phone });
       // Terms acceptance is recorded by the server, with its own timestamp.
-      await call("acceptTerms", { version: input.acceptedTermsVersion });
+      await call("acceptTerms", { version: input.acceptedTermsVersion, ageConfirmed: input.ageConfirmed });
     },
 
     async signOut() {
@@ -95,8 +96,20 @@ export function createFirebaseSource(): DataSource {
       await sendPasswordResetEmail(auth, email);
     },
 
-    async acceptRegistrationTerms(version) {
-      await call("acceptTerms", { version });
+    async acceptRegistrationTerms(version, ageConfirmed) {
+      await call("acceptTerms", { version, ageConfirmed });
+    },
+
+    async deleteAccount(password: string) {
+      const u = auth.currentUser;
+      if (!u?.email) throw new Error("Sign in again to delete your account.");
+      try {
+        await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, password));
+      } catch {
+        throw new Error("That password isn't right. Try again.");
+      }
+      await call("deleteMyAccount", { confirm: "DELETE" });
+      await deleteUser(u);
     },
 
     async updateProfile(patch) {
@@ -110,7 +123,12 @@ export function createFirebaseSource(): DataSource {
         data.defaultInstructions = patch.defaults.instructions ?? "";
       }
       if (patch.emailPrefs) {
-        data.emailPrefs = { bookingConfirmations: patch.emailPrefs.bookingConfirmations, pickupPhotos: patch.emailPrefs.pickupPhotos };
+        data.emailPrefs = {
+          bookingConfirmations: patch.emailPrefs.bookingConfirmations,
+          pickupPhotos: patch.emailPrefs.pickupPhotos,
+          promotions: patch.emailPrefs.promotions,
+          promotionsUpdatedAt: new Date().toISOString(),
+        };
       }
       await setDoc(doc(db, "users", uid()), data, { merge: true });
     },

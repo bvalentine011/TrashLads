@@ -120,9 +120,9 @@ export class StripeGateway implements PaymentGateway {
     return toMethod(await this.stripe.paymentMethods.retrieve(id));
   }
 
-  async listCardPaymentMethods(customerId: string): Promise<GatewayPaymentMethod[]> {
-    const list = await this.stripe.customers.listPaymentMethods(customerId, { type: "card", limit: 20 });
-    return list.data.filter((pm) => pm.allow_redisplay === "always").map(toMethod);
+  async listCardPaymentMethods(customerId: string, opts: { all?: boolean } = {}): Promise<GatewayPaymentMethod[]> {
+    const list = await this.stripe.customers.listPaymentMethods(customerId, { type: "card", limit: 100 });
+    return list.data.filter((pm) => opts.all || pm.allow_redisplay === "always").map(toMethod);
   }
 
   async allowRedisplay(paymentMethodId: string): Promise<void> {

@@ -19,7 +19,8 @@ import { OwnerSupport } from "./screens/OwnerSupport";
 import { Pickups } from "./screens/Pickups";
 import { Review } from "./screens/Review";
 import { SignIn } from "./screens/SignIn";
-import { PrivacyPolicy, TermsAndConditions } from "./screens/Terms";
+import { PrivacyPolicy } from "./screens/Privacy";
+import { TermsAndConditions } from "./screens/Terms";
 import "./styles/app.css";
 
 async function pickSource(): Promise<DataSource> {

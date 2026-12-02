@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { Dialog } from "../components/ui";
 import { useData } from "../data/DataContext";
 import type { EmailPrefs, Property } from "../data/types";
 import { api } from "../payments/api";
@@ -94,6 +95,8 @@ export function Account() {
           </section>
         )
       )}
+
+      {!user?.isOwner && <DeleteAccount />}
     </div>
   );
 }
@@ -101,16 +104,21 @@ export function Account() {
 const NOTIFY: { key: keyof EmailPrefs; title: string; detail: string }[] = [
   { key: "bookingConfirmations", title: "Booking confirmed or moved", detail: "Your pickup details after you pay, and a note if you reschedule. Your receipt is always emailed either way." },
   { key: "pickupPhotos", title: "Trash picked up", detail: "A note with the photo of your doorstep once we've collected your bags." },
+  { key: "promotions", title: "Offers and announcements", detail: "Discounts and Trash Lads news. Off unless you turn it on, and you can turn it off anytime." },
 ];
 
 /** Account → Notifications: customers choose which emails they get. Each switch saves right away. */
 function Notifications() {
   const { data, user } = useData();
-  const current: EmailPrefs = { bookingConfirmations: user?.emailPrefs?.bookingConfirmations !== false, pickupPhotos: user?.emailPrefs?.pickupPhotos !== false };
+  const current: EmailPrefs = {
+    bookingConfirmations: user?.emailPrefs?.bookingConfirmations !== false,
+    pickupPhotos: user?.emailPrefs?.pickupPhotos !== false,
+    promotions: user?.emailPrefs?.promotions === true,
+  };
   const [prefs, setPrefs] = useState<EmailPrefs>(current);
   const [saving, setSaving] = useState<keyof EmailPrefs | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  useEffect(() => setPrefs(current), [current.bookingConfirmations, current.pickupPhotos]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => setPrefs(current), [current.bookingConfirmations, current.pickupPhotos, current.promotions]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function flip(key: keyof EmailPrefs, on: boolean) {
     const next = { ...prefs, [key]: on };
@@ -157,6 +165,77 @@ function Notifications() {
       </ul>
       {msg && <p className={msg.ok ? "note" : "alert"} role="status">{msg.text}</p>}
       <p className="muted small">Payment receipts, password resets and other account security emails are always sent.</p>
+    </section>
+  );
+}
+
+/** Privacy Policy, Section 10: customers can permanently delete their account, after seeing what that means. */
+function DeleteAccount() {
+  const { data } = useData();
+  const nav = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [understood, setUnderstood] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  function close() {
+    if (busy) return;
+    setOpen(false);
+    setPassword("");
+    setUnderstood(false);
+    setError(null);
+  }
+
+  async function go(e: FormEvent) {
+    e.preventDefault();
+    if (!understood) return setError("Check the box to confirm you understand.");
+    if (!password) return setError("Enter your password.");
+    setBusy(true);
+    setError(null);
+    try {
+      // Signing out sends the page to sign-in on its own, so leave the message where sign-in will find it.
+      try { sessionStorage.setItem("tl-notice", "Your Trash Lads account has been deleted."); } catch { /* storage unavailable */ }
+      await data.deleteAccount(password);
+      nav("/signin", { replace: true });
+    } catch (err) {
+      try { sessionStorage.removeItem("tl-notice"); } catch { /* storage unavailable */ }
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card pad stack" aria-labelledby="delete-h">
+      <h2 id="delete-h" className="sec-title">Delete account</h2>
+      <p className="muted small">Permanently delete your Trash Lads account and personal information. See section 10 of our <Link to="/privacy">Privacy Policy</Link>.</p>
+      <div><button className="btn btn-danger btn-sm" onClick={() => setOpen(true)}>Delete my account</button></div>
+
+      <Dialog open={open} onClose={close} title="Delete your account?">
+        <form onSubmit={go} className="stack" style={{ gap: ".9rem" }} noValidate>
+          <p>Before you confirm, here's what happens:</p>
+          <ul className="terms-list">
+            <li>Your account and sign-in are deleted. This can't be undone.</li>
+            <li>Your profile, saved pickup spot, email settings and pickup photos are deleted, and your saved cards are removed.</li>
+            <li>Records of past pickups and payments are kept without your name, email or phone, for accounting and to resolve any disputes.</li>
+            <li>Upcoming pickups need to be canceled first, from My pickups.</li>
+            <li>Deleting your account doesn't cancel anything you still owe.</li>
+          </ul>
+          <label className="check">
+            <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />
+            <span>I understand my account will be permanently deleted.</span>
+          </label>
+          <div className="field">
+            <label htmlFor="del-pw">Enter your password to confirm</label>
+            <input id="del-pw" className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          </div>
+          {error && <p className="alert" role="alert">{error}</p>}
+          <div className="row">
+            <button className="btn btn-danger" disabled={busy || !understood || !password}>{busy ? "Deleting…" : "Delete my account permanently"}</button>
+            <button type="button" className="btn btn-outline" disabled={busy} onClick={close}>Keep my account</button>
+          </div>
+        </form>
+      </Dialog>
     </section>
   );
 }
