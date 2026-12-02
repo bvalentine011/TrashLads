@@ -80,11 +80,17 @@ describe("createBookingPayment: server-side checks", () => {
     await expect(createBookingPayment(ctx, late, bookingRequest({ unitLabel: "500", bagCount: 1 }))).rejects.toMatchObject({ reason: "night-full" });
   });
 
-  it("allows one active booking per unit per night", async () => {
+  it("lets different accounts book the same unit on the same night", async () => {
     const { ctx, store, resident } = setup();
     await createBookingPayment(ctx, resident, bookingRequest());
     const roommate = addUser(store, "u_roommate", true);
-    await expect(createBookingPayment(ctx, roommate, bookingRequest())).rejects.toMatchObject({ reason: "unit-already-booked" });
+    await expect(createBookingPayment(ctx, roommate, bookingRequest())).resolves.toBeTruthy();
+  });
+
+  it("stops one account from booking the same unit twice on the same night", async () => {
+    const { ctx, resident } = setup();
+    await createBookingPayment(ctx, resident, bookingRequest());
+    await expect(createBookingPayment(ctx, resident, bookingRequest({ clientRequestId: "second-checkout-0001" }))).rejects.toMatchObject({ reason: "unit-already-booked" });
   });
 
   it("is idempotent for retries of the same checkout", async () => {

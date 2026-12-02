@@ -10,7 +10,7 @@ import { ACTIVE_STATUSES, type AuditEntry, type Booking, type BookingStatus, typ
  *   properties/{id}                 approved communities
  *   bookings/{id}                   one per checkout
  *   nights/{yyyy-mm-dd}             { stops, bags } totals that enforce capacity
- *   unitNights/{date__prop__unit}   one active booking per unit per night
+ *   unitNights/{date__prop__bldg__unit__uid}   one active booking per account, unit and night
  *   refundRequests/{id}
  *   webhookEvents/{stripeEventId}   idempotency ledger
  *   pickupPhotos/{bookingId}        proof-of-pickup JPEG (readable by that customer and the owner)
@@ -18,9 +18,13 @@ import { ACTIVE_STATUSES, type AuditEntry, type Booking, type BookingStatus, typ
  */
 const STALE_CLAIM_MS = 5 * 60_000;
 
-function unitKey(b: Pick<Booking, "serviceDate" | "propertyId" | "buildingLabel" | "unitLabel">): string {
+/**
+ * One active booking per account, per unit, per night: stops someone paying twice for the same pickup.
+ * Different accounts (roommates, family, neighbors) can each book the same unit on the same night.
+ */
+function unitKey(b: Pick<Booking, "uid" | "serviceDate" | "propertyId" | "buildingLabel" | "unitLabel">): string {
   const clean = (s: string) => s.toUpperCase().replace(/[^A-Z0-9-]/g, "_");
-  return `${b.serviceDate}__${b.propertyId}__${clean(b.buildingLabel || "-")}__${clean(b.unitLabel)}`;
+  return `${b.serviceDate}__${b.propertyId}__${clean(b.buildingLabel || "-")}__${clean(b.unitLabel)}__${b.uid}`;
 }
 
 const holdsCapacity = (s: BookingStatus) => ACTIVE_STATUSES.includes(s);
@@ -68,7 +72,7 @@ export class FirestoreStore implements Store {
       const [night, unit, existing] = await Promise.all([tx.get(nightRef), tx.get(unitRef), tx.get(bookingRef)]);
       if (existing.exists) throw new AppError("already-exists", "This checkout already exists.");
       if (unit.exists) {
-        throw new AppError("already-exists", "This unit already has a pickup that night.", "unit-already-booked");
+        throw new AppError("already-exists", "You already have a pickup booked for this unit that night. Check My pickups.", "unit-already-booked");
       }
       const stops = (night.get("stops") as number | undefined) ?? 0;
       const bags = (night.get("bags") as number | undefined) ?? 0;

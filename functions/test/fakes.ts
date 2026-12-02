@@ -20,7 +20,7 @@ export class MemoryStore implements Store {
   photos = new Map<string, PickupPhoto>();
 
   private unitKey(b: Booking) {
-    return `${b.serviceDate}|${b.propertyId}|${(b.buildingLabel || "-").toUpperCase()}|${b.unitLabel.toUpperCase()}`;
+    return `${b.serviceDate}|${b.propertyId}|${(b.buildingLabel || "-").toUpperCase()}|${b.unitLabel.toUpperCase()}|${b.uid}`;
   }
 
   async getUser(uid: string) { return clone(this.users.get(uid) ?? null); }

@@ -87,7 +87,7 @@ function DemoCheckout({ draft, total, onConfirmed, onBack }: { draft: BookingDra
       onConfirmed(await data.demoCheckout!(draft, { saveCard }));
     } catch (err) {
       const msg = (err as Error).message;
-      if (/full|already has a pickup/.test(msg)) onBack(msg);
+      if (/full|already have a pickup|already has a pickup/.test(msg)) onBack(msg);
       else setError(msg);
       setBusy(false);
     }
