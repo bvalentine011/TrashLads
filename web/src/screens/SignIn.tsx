@@ -126,7 +126,7 @@ export function SignIn() {
             <button type="button" className="btn-ghost" onClick={() => setMode("in")}>Back to sign in</button>
           )}
         </div>
-        <p className="muted small" style={{ textAlign: "center" }}><Link to="/terms">Terms and Conditions</Link></p>
+        <p className="muted small" style={{ textAlign: "center" }}><Link to="/terms">Terms and Conditions</Link> &nbsp;|&nbsp; <Link to="/privacy">Privacy Policy</Link></p>
       </form>
     </div>
   );

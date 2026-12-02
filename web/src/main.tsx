@@ -19,7 +19,7 @@ import { OwnerSupport } from "./screens/OwnerSupport";
 import { Pickups } from "./screens/Pickups";
 import { Review } from "./screens/Review";
 import { SignIn } from "./screens/SignIn";
-import { TermsAndConditions } from "./screens/Terms";
+import { PrivacyPolicy, TermsAndConditions } from "./screens/Terms";
 import "./styles/app.css";
 
 async function pickSource(): Promise<DataSource> {
@@ -46,6 +46,8 @@ const router = createBrowserRouter([
       { path: "/owner/communities", element: <RequireAuth owner><OwnerCommunities /></RequireAuth> },
       { path: "/owner/customers", element: <RequireAuth owner><OwnerCustomers /></RequireAuth> },
       { path: "/terms", element: <TermsAndConditions /> },
+      { path: "/terms/:version", element: <TermsAndConditions /> },
+      { path: "/privacy", element: <PrivacyPolicy /> },
       { path: "/service-terms", element: <Navigate to="/terms#service" replace /> },
       { path: "*", element: <div className="card empty"><p>Page not found</p><p><Link to="/">Go to the home page</Link></p></div> },
     ],

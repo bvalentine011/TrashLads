@@ -134,9 +134,11 @@ The server refuses a `sk_live_` key unless `LIVE_PAYMENTS_ENABLED=true` **and** 
 | `GO_LIVE_SECURITY_REVIEWED` | Rules tests and function tests pass; App Check enforced; owner claim limited to real owners; keys stored only as secrets; restricted key considered |
 
 Also before launch:
-- Terms and Conditions v1.0 (effective Dec 2, 2026) is live at /terms, approved by the owner's lawyer. Combine in the nine-section version once the owner provides its text.
+- Terms and Conditions v1.1 (effective Dec 2, 2026) is live at /terms: the lawyer-approved nine sections, with the
+  owner's changes to 5 PM (Section 6) and 30 lb (Section 5), plus account and pickup sections 10–15. The interim
+  v1.0 is archived at /terms/1.0. Have the lawyer confirm the 5 PM / 30 lb changes and sections 10–15.
 - Every acceptance is kept permanently in `termsAcceptances` (customer, document type, version, time, exact checkbox wording, and the booking id for checkouts). Server-written only; never edited or deleted.
-- Add a privacy policy page and have the lawyer review it.
+- /privacy is reserved; publish the Privacy Policy there once it is approved (don't publish a draft).
 - Add a privacy policy page (sign-up already mentions one) and have the lawyer review it.
 - Decide on sales tax with an accountant. `PRICING.taxRateBasisPoints` is 0, and Stripe Tax is the recommended way to add it.
 - Bump the terms versions in `config.ts` and `RegistrationTerms.tsx` whenever the text changes.

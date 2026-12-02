@@ -39,15 +39,16 @@ export const SCHEDULE = {
 
 export const TERMS = {
   /**
-   * The Trash Lads Terms and Conditions: account terms + pickup service terms, one document.
-   * Version 1.0 was approved by the owner's lawyer without changes; effective Dec 2, 2026.
+   * The Trash Lads Terms and Conditions, one document.
+   * 1.0: interim page (Dec 2, 2026, accepted by testers). 1.1: the lawyer-approved nine sections
+   * (with the owner's 5 PM and 30 lb changes) plus the account and pickup terms; effective Dec 2, 2026.
    * After a material change: add the new version (keep the old text in web/src/screens/Terms.tsx),
    * bump these, and customers must accept again before their next booking.
    */
-  documentVersion: "1.0",
+  documentVersion: "1.1",
   effectiveDate: "2026-12-02",
-  registrationTermsVersion: "1.0",
-  serviceTermsVersion: "1.0",
+  registrationTermsVersion: "1.1",
+  serviceTermsVersion: "1.1",
   savedCardConsentVersion: "2026-11-01",
   savedCardConsentText:
     "Save this card to my Trash Lad account so I can use it for future bookings. " +

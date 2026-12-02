@@ -360,3 +360,6 @@ dialog::backdrop { background: rgb(16 42 38 / .55); }
 .terms-glance { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 1rem 1.1rem; }
 .terms-glance ul { margin: .5rem 0 .6rem; padding-left: 1.1rem; display: grid; gap: .35rem; }
 #service { scroll-margin-top: 1rem; }
+.terms-list { margin: 0; padding-left: 1.15rem; display: grid; gap: .35rem; }
+.terms section h2.sec-title { font-size: 1.08rem; }
+.terms section[id] { scroll-margin-top: 1rem; }
