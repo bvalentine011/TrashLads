@@ -46,3 +46,9 @@ jobs:
           for s in STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET RESEND_API_KEY; do
             echo "$s: $(gcloud secrets versions list "$s" --project trash-lads-4391d --filter='state=ENABLED' --format='value(name)' | wc -l) enabled, $(gcloud secrets versions list "$s" --project trash-lads-4391d --filter='state=DISABLED' --format='value(name)' | wc -l) disabled, $(gcloud secrets versions list "$s" --project trash-lads-4391d --filter='state=DESTROYED' --format='value(name)' | wc -l) destroyed"
           done
+          echo "---- terms acceptances (by version and type) ----"
+          TOKEN=$(gcloud auth print-access-token)
+          curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+            "https://firestore.googleapis.com/v1/projects/trash-lads-4391d/databases/(default)/documents:runQuery" \
+            -d '{"structuredQuery":{"from":[{"collectionId":"termsAcceptances"}],"select":{"fields":[{"fieldPath":"documentVersion"},{"fieldPath":"documentType"},{"fieldPath":"acceptedAt"}]}}}' \
+            | jq -r '.[] | select(.document) | .document.fields | "\(.documentVersion.stringValue) \(.documentType.stringValue) \(.acceptedAt.stringValue)"' | sort | uniq -c | head -50 || echo "couldn't read"
