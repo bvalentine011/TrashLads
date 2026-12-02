@@ -1,7 +1,14 @@
 [
   {
+    "id": "cassia-lane",
+    "name": "Cassia Lane",
+    "placementStartMinutes": 1020,
+    "buildings": []
+  },
+  {
     "id": "sample-commons",
     "name": "Sample Commons",
+    "enabled": false,
     "placementStartMinutes": 1020,
     "buildings": [
       { "label": "Building A" },
@@ -11,6 +18,7 @@
   {
     "id": "example-lofts",
     "name": "Example Lofts",
+    "enabled": false,
     "placementStartMinutes": 1050,
     "buildings": [{ "label": "North" }, { "label": "South" }]
   }
