@@ -134,7 +134,8 @@ The server refuses a `sk_live_` key unless `LIVE_PAYMENTS_ENABLED=true` **and** 
 | `GO_LIVE_SECURITY_REVIEWED` | Rules tests and function tests pass; App Check enforced; owner claim limited to real owners; keys stored only as secrets; restricted key considered |
 
 Also before launch:
-- Have a lawyer review the account terms, the service terms and the refund policy.
+- ~~Have a lawyer review the account terms, the service terms and the refund policy.~~ Done: approved as shown on the site (version 2026-11-01), confirmed by the owner Dec 2, 2026.
+- Add a privacy policy page (sign-up already mentions one) and have the lawyer review it.
 - Decide on sales tax with an accountant. `PRICING.taxRateBasisPoints` is 0, and Stripe Tax is the recommended way to add it.
 - Bump the terms versions in `config.ts` and `RegistrationTerms.tsx` whenever the text changes.
 
