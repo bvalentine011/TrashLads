@@ -8,6 +8,12 @@ service cloud.firestore {
 
     function signedIn() { return request.auth != null; }
     function isOwner() { return signedIn() && request.auth.token.owner == true; }
+    function validCommunity(d) {
+      return d.name is string && d.name.size() >= 2 && d.name.size() <= 60
+        && d.enabled is bool && d.approved is bool
+        && (!('placementStartMinutes' in d) || (d.placementStartMinutes is int && d.placementStartMinutes >= 960 && d.placementStartMinutes <= 1080))
+        && (!('buildings' in d) || d.buildings is list);
+    }
     function isSelf(uid) { return signedIn() && request.auth.uid == uid; }
 
     // Profile fields a resident may set themselves.
@@ -27,7 +33,8 @@ service cloud.firestore {
     match /properties/{propertyId} {
       // Active communities are public, so the booking page can list them before (or without) sign-in.
       allow read: if isOwner() || (resource.data.enabled == true && resource.data.approved == true);
-      allow write: if isOwner();
+      allow create, update: if isOwner() && validCommunity(request.resource.data);
+      allow delete: if false;
     }
 
     match /bookings/{bookingId} {

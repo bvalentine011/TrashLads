@@ -7,7 +7,8 @@ import {
   addDoc, Bytes, collection, doc, getDoc, getDocs, getFirestore, onSnapshot, orderBy, query, setDoc, updateDoc, where, documentId,
 } from "firebase/firestore";
 import { getFunctions, httpsCallable } from "firebase/functions";
-import type { DataSource, SignUpInput } from "./source";
+import { checkCommunity, slugFor } from "./communities";
+import type { DataSource, PropertyInput, SignUpInput } from "./source";
 import type { Booking, BookingStatus, NightTotals, Property, RefundRequest, SupportCategory, SupportRequest, SupportStatus } from "./types";
 
 function initFirebase(): FirebaseApp {
@@ -104,6 +105,30 @@ export function createFirebaseSource(): DataSource {
         data.defaultInstructions = patch.defaults.instructions ?? "";
       }
       await setDoc(doc(db, "users", uid()), data, { merge: true });
+    },
+
+    async ownerListProperties() {
+      const snap = await getDocs(collection(db, "properties"));
+      return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Property).sort((a, b) => a.name.localeCompare(b.name));
+    },
+
+    async ownerSaveProperty(p: PropertyInput) {
+      const problem = checkCommunity(p.name, p.placementStartMinutes);
+      if (problem) throw new Error(problem);
+      const fields = { name: p.name.trim(), placementStartMinutes: p.placementStartMinutes, enabled: p.enabled, approved: true };
+      if (p.id) {
+        await updateDoc(doc(db, "properties", p.id), fields);
+        return p.id;
+      }
+      const base = slugFor(p.name);
+      for (let i = 1; i < 50; i++) {
+        const id = i === 1 ? base : `${base}-${i}`;
+        const ref = doc(db, "properties", id);
+        if ((await getDoc(ref)).exists()) continue;
+        await setDoc(ref, { ...fields, buildings: [] });
+        return id;
+      }
+      throw new Error("Couldn't add that community. Try a slightly different name.");
     },
 
     async listProperties() {

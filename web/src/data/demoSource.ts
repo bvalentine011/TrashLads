@@ -1,5 +1,6 @@
 import { addDays, bookableDates, CAPACITY, canCancel, easternNow, PRICING, TERMS, totalFor } from "./rules";
-import type { DataSource, SignUpInput } from "./source";
+import type { DataSource, PropertyInput, SignUpInput } from "./source";
+import { checkCommunity, slugFor } from "./communities";
 import type { Booking, BookingDraft, BookingStatus, NightTotals, Property, RefundRequest, SessionUser, SupportRequest, Unsubscribe } from "./types";
 
 /**
@@ -309,6 +310,26 @@ export function createDemoSource(): DataSource {
       refunds.set(r.id, r);
       refundBooking(b, amt);
       emit();
+    },
+    async ownerListProperties() {
+      owner();
+      await wait();
+      return PROPERTIES.map((p) => ({ ...p })).sort((a, b) => a.name.localeCompare(b.name));
+    },
+    async ownerSaveProperty(p: PropertyInput) {
+      owner();
+      await wait();
+      const problem = checkCommunity(p.name, p.placementStartMinutes);
+      if (problem) throw new Error(problem);
+      const existing = p.id ? PROPERTIES.find((x) => x.id === p.id) : undefined;
+      if (existing) {
+        Object.assign(existing, { name: p.name.trim(), placementStartMinutes: p.placementStartMinutes, enabled: p.enabled });
+        return existing.id;
+      }
+      let id = slugFor(p.name);
+      for (let i = 2; PROPERTIES.some((x) => x.id === id); i++) id = `${slugFor(p.name)}-${i}`;
+      PROPERTIES.push({ id, name: p.name.trim(), placementStartMinutes: p.placementStartMinutes, enabled: p.enabled, approved: true, buildings: [] });
+      return id;
     },
     watchSupportQueue(cb) {
       return watch(() => [...support.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), cb);

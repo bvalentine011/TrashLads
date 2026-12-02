@@ -1,0 +1,22 @@
+/** Shared rules for community names, ids and bags-out times. */
+export const BAGS_OUT_EARLIEST = 16 * 60; // 4:00 PM
+export const BAGS_OUT_LATEST = 18 * 60; // 6:00 PM
+
+export function slugFor(name: string): string {
+  const s = name
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/['’]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 50);
+  return s.length >= 2 ? s : `community-${Date.now().toString(36)}`;
+}
+
+export function checkCommunity(name: string, minutes: number): string | null {
+  const n = name.trim();
+  if (n.length < 2) return "Enter the community's name.";
+  if (n.length > 60) return "Keep the name under 60 characters.";
+  if (!Number.isInteger(minutes) || minutes < BAGS_OUT_EARLIEST || minutes > BAGS_OUT_LATEST) return "Choose a bags-out time between 4 and 6 PM.";
+  return null;
+}

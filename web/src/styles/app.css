@@ -312,3 +312,10 @@ dialog::backdrop { background: rgb(16 42 38 / .55); }
 .photo-drop:focus-visible { outline: 3px solid var(--hivis); outline-offset: 2px; }
 .photo-drop:disabled { opacity: .6; cursor: progress; }
 .photo-drop svg { width: 22px; height: 22px; }
+
+/* Owner: communities */
+.community-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .85rem 1rem; flex-wrap: wrap; }
+.community-row.paused { background: var(--paper); border-style: dashed; }
+.community-row.paused .community-name { color: var(--moss); }
+.community-main { display: grid; gap: .1rem; min-width: 0; }
+.community-name { font-size: 1.05rem; color: var(--forest); overflow-wrap: anywhere; }

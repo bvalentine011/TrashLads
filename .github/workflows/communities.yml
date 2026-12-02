@@ -1,5 +1,5 @@
-# Loads the communities in communities.json into the app.
-# Edit communities.json on GitHub, then Actions → Update communities → Run workflow.
+# Bulk-loads the communities in communities.json into the app (overwrites those listed).
+# Day to day, add, edit and pause communities from the app: Owner → Places.
 name: Update communities
 
 on:

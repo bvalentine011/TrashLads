@@ -54,6 +54,17 @@ export interface DataSource {
   ownerReviewRefund(id: string, decision: "approve" | "deny", amountCents?: number, note?: string): Promise<void>;
   ownerRefund(bookingId: string, reason: string, amountCents?: number): Promise<void>;
   watchSupportQueue(cb: (r: SupportRequest[]) => void): Unsubscribe;
+  /** Owner: every community, including paused ones, sorted by name. */
+  ownerListProperties(): Promise<Property[]>;
+  /** Owner: add a community (no id) or update one. Returns its id. */
+  ownerSaveProperty(p: PropertyInput): Promise<string>;
   ownerUpdateSupport(id: string, status: SupportStatus, note?: string): Promise<void>;
   getBooking(id: string): Promise<Booking | null>;
+}
+
+export interface PropertyInput {
+  id?: string;
+  name: string;
+  placementStartMinutes: number;
+  enabled: boolean;
 }

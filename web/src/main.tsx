@@ -13,6 +13,7 @@ import { Confirmation } from "./screens/Confirmation";
 import { Help } from "./screens/Help";
 import { Home } from "./screens/Home";
 import { Owner } from "./screens/Owner";
+import { OwnerCommunities } from "./screens/OwnerCommunities";
 import { OwnerSupport } from "./screens/OwnerSupport";
 import { Pickups } from "./screens/Pickups";
 import { Review } from "./screens/Review";
@@ -41,6 +42,7 @@ const router = createBrowserRouter([
       { path: "/account", element: <RequireAuth><Account /></RequireAuth> },
       { path: "/owner", element: <RequireAuth owner><Owner /></RequireAuth> },
       { path: "/owner/support", element: <RequireAuth owner><OwnerSupport /></RequireAuth> },
+      { path: "/owner/communities", element: <RequireAuth owner><OwnerCommunities /></RequireAuth> },
       { path: "/terms", element: <AccountTerms /> },
       { path: "/service-terms", element: <ServiceTerms /> },
       { path: "*", element: <div className="card empty"><p>Page not found</p><p><Link to="/">Go to the home page</Link></p></div> },
