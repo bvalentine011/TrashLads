@@ -18,6 +18,12 @@
     "buildings": []
   },
   {
+    "id": "raines-house",
+    "name": "Raines House",
+    "placementStartMinutes": 1020,
+    "buildings": []
+  },
+  {
     "id": "sample-commons",
     "name": "Sample Commons",
     "enabled": false,
