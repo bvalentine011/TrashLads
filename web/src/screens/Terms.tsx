@@ -1,17 +1,20 @@
 import { clock, money, PRICING, SCHEDULE } from "../data/rules";
 
 /**
- * Final legal text, version 2026-11-01. The owner's lawyer reviewed and approved this wording
- * as shown on the site (owner confirmed Dec 2, 2026). Don't change the wording without the
- * lawyer's review; after any change, bump the versions in functions/src/config.ts and
- * web/src/data/rules.ts so customers accept the new text.
+ * DRAFT legal text (version 2026-11-01), written to match how the app works. It is NOT the
+ * lawyer-approved document: the approved nine-section Terms and Conditions (v1.0) will replace
+ * these pages once the owner provides its exact text. Owner clarified Dec 2, 2026.
  */
+function DraftNotice() {
+  return <p className="tl-pay-test" style={{ marginTop: "1rem" }}>Draft. These terms will be replaced by the final Trash Lads Terms and Conditions.</p>;
+}
 
 export function AccountTerms() {
   return (
     <article className="card pad stack" style={{ maxWidth: 760 }}>
       <h1 className="page-title">Account terms</h1>
       <p className="muted">Version 2026-11-01</p>
+      <DraftNotice />
       <h2 className="sec-title">Your account</h2>
       <p>You need an account to book pickups. Keep your password private and your contact details current, because we use them to reach you about your pickups.</p>
       <h2 className="sec-title">Payments</h2>
@@ -29,6 +32,7 @@ export function ServiceTerms() {
     <article className="card pad stack" style={{ maxWidth: 760 }}>
       <h1 className="page-title">Pickup service terms</h1>
       <p className="muted">Version 2026-11-01</p>
+      <DraftNotice />
       <h2 className="sec-title">The service</h2>
       <p>On the night you book, Monday to Friday, a Trash Lad collects tied bags from outside your door between {clock(SCHEDULE.windowStartMinutes)} and {clock(SCHEDULE.windowEndMinutes)} and takes them to your community's dumpster. There's no exact arrival time.</p>
       <h2 className="sec-title">Price</h2>
