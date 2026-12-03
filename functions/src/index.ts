@@ -1,6 +1,8 @@
 import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
+import { getMessaging } from "firebase-admin/messaging";
+import { createHash } from "node:crypto";
 import { defineSecret } from "firebase-functions/params";
 import { HttpsError, onCall, onRequest, type CallableRequest } from "firebase-functions/v2/https";
 import { onSchedule } from "firebase-functions/v2/scheduler";
@@ -11,6 +13,8 @@ import { FirestoreStore } from "./adapters/firestoreStore";
 import { assertKeyAllowed } from "./adapters/liveModeGuard";
 import { StripeGateway } from "./adapters/stripeGateway";
 import { resendSender } from "./adapters/resend";
+import { twilioSender } from "./adapters/twilio";
+import { announceNearby, type NearbyDeps } from "./services/nearby";
 import { sendConfirmationIfNewlyConfirmed, sendPickedUpIfNewlyCompleted, sendPickupMovedIfMoved, sendWelcome, type EmailDeps } from "./services/emails";
 import type { Booking } from "./domain/types";
 import { ROLES } from "./config";
@@ -30,6 +34,10 @@ const STRIPE_WEBHOOK_SECRET = defineSecret("STRIPE_WEBHOOK_SECRET");
 const secrets = [STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET];
 /** Resend API key for welcome and confirmation emails. Emails are skipped until it is set. */
 const RESEND_API_KEY = defineSecret("RESEND_API_KEY");
+/** Twilio, for "I'm in the area" texts. Texts are skipped until these are set. */
+const TWILIO_ACCOUNT_SID = defineSecret("TWILIO_ACCOUNT_SID");
+const TWILIO_AUTH_TOKEN = defineSecret("TWILIO_AUTH_TOKEN");
+const TWILIO_FROM = defineSecret("TWILIO_FROM");
 const region = "us-east1";
 /**
  * App Check blocks calls that don't come from your real website. It's on unless
@@ -231,3 +239,108 @@ export const purgeOldPhotos = onSchedule({ region, secrets, schedule: "every day
   const deleted = await purgeExpiredPhotos(context().ctx);
   if (deleted) logger.info("expired pickup photos deleted", { deleted });
 });
+
+// ---------- "I'm in the area": push notifications and texts ----------
+
+const tokenId = (token: string) => createHash("sha256").update(token).digest("hex").slice(0, 40);
+
+/** A customer turned on notifications on this device. */
+export const savePushToken = callable(async (_ctx, caller, data) => {
+  const token = data.token;
+  if (typeof token !== "string" || token.length < 20 || token.length > 4096) throw new AppError("invalid-argument", "That device couldn't be registered.");
+  await db.collection("pushTokens").doc(tokenId(token)).set({
+    token, uid: caller.uid, createdAt: FieldValue.serverTimestamp(),
+    userAgent: typeof data.userAgent === "string" ? data.userAgent.slice(0, 300) : "",
+  });
+  return { saved: true };
+});
+
+/** A customer turned notifications off on this device. */
+export const removePushToken = callable(async (_ctx, caller, data) => {
+  if (typeof data.token !== "string") return { removed: false };
+  const ref = db.collection("pushTokens").doc(tokenId(data.token));
+  const snap = await ref.get();
+  if (snap.exists && snap.get("uid") === caller.uid) await ref.delete();
+  return { removed: true };
+});
+
+function nearbyDeps(): NearbyDeps {
+  return {
+    now: () => new Date(),
+    async property(id) {
+      const s = await db.collection("properties").doc(id).get();
+      return s.exists ? { name: String(s.get("name")), enabled: s.get("enabled") === true && s.get("approved") === true } : null;
+    },
+    async recipients(propertyId) {
+      const [saved, booked] = await Promise.all([
+        db.collection("users").where("defaultPropertyId", "==", propertyId).get(),
+        db.collection("bookings").where("propertyId", "==", propertyId).select("uid").get(),
+      ]);
+      const users = new Map(saved.docs.map((d) => [d.id, d.data()]));
+      const more = [...new Set(booked.docs.map((d) => String(d.get("uid"))))].filter((u) => !users.has(u));
+      for (let i = 0; i < more.length; i += 100) {
+        const snaps = await db.getAll(...more.slice(i, i + 100).map((u) => db.collection("users").doc(u)));
+        for (const s of snaps) if (s.exists) users.set(s.id, s.data()!);
+      }
+      return [...users.entries()].map(([uid, u]) => ({ uid, phone: u.phone, nearbyTexts: u.emailPrefs?.nearbyTexts === true }));
+    },
+    async pushTokens(uids) {
+      const out: string[] = [];
+      for (let i = 0; i < uids.length; i += 30) {
+        const q = await db.collection("pushTokens").where("uid", "in", uids.slice(i, i + 30)).get();
+        q.docs.forEach((d) => out.push(String(d.get("token"))));
+      }
+      return out;
+    },
+    async sendPush(tokens, msg) {
+      let sent = 0, failed = 0;
+      const dead: string[] = [];
+      for (let i = 0; i < tokens.length; i += 500) {
+        const chunk = tokens.slice(i, i + 500);
+        const res = await getMessaging().sendEachForMulticast({
+          tokens: chunk,
+          data: { title: msg.title, body: msg.body, link: msg.link },
+          webpush: { headers: { Urgency: "high", TTL: "3600" } },
+        });
+        sent += res.successCount;
+        failed += res.failureCount;
+        res.responses.forEach((r, j) => {
+          const code = r.error?.code ?? "";
+          if (code.includes("registration-token-not-registered") || code.includes("invalid-registration-token") || code.includes("invalid-argument")) dead.push(chunk[j]);
+        });
+      }
+      return { sent, failed, deadTokens: dead };
+    },
+    async removePushTokens(tokens) {
+      const batch = db.batch();
+      tokens.forEach((t) => batch.delete(db.collection("pushTokens").doc(tokenId(t))));
+      await batch.commit();
+    },
+    sendText: twilioSender(TWILIO_ACCOUNT_SID.value(), TWILIO_AUTH_TOKEN.value(), TWILIO_FROM.value()),
+    async lastAnnouncedAt(propertyId) {
+      const s = await db.collection("nearbyLast").doc(propertyId).get();
+      return s.exists ? String(s.get("at")) : null;
+    },
+    async recordAnnouncement(rec) {
+      await db.collection("nearbyAnnouncements").add(rec);
+      await db.collection("nearbyLast").doc(String(rec.propertyId)).set({ at: rec.at });
+    },
+  };
+}
+
+/** Owner: "I'm in the area" for one community. */
+export const ownerAnnounceNearby = onCall(
+  { region, secrets: [TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM], enforceAppCheck, invoker, timeoutSeconds: 120 },
+  async (req) => {
+    const caller = callerOf(req);
+    try {
+      const result = await announceNearby(nearbyDeps(), caller, (req.data ?? {}) as { propertyId?: unknown });
+      logger.info("nearby announcement", result);
+      return result;
+    } catch (err) {
+      if (err instanceof AppError) throw new HttpsError(err.code, err.message, { reason: err.reason });
+      logger.error("nearby announcement failed", { error: (err as Error).message });
+      throw new HttpsError("internal", "Something went wrong. Try again.");
+    }
+  },
+);

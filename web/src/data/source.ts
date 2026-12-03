@@ -61,6 +61,12 @@ export interface DataSource {
   ownerReviewRefund(id: string, decision: "approve" | "deny", amountCents?: number, note?: string): Promise<void>;
   ownerRefund(bookingId: string, reason: string, amountCents?: number): Promise<void>;
   watchSupportQueue(cb: (r: SupportRequest[]) => void): Unsubscribe;
+  /** "I'm in the area" alerts on this device. */
+  pushStatus(): Promise<import("./push").PushStatus>;
+  enablePush(): Promise<void>;
+  disablePush(): Promise<void>;
+  /** Owner: tell everyone signed up at a community that you're there (push + text). */
+  ownerAnnounceNearby(propertyId: string): Promise<NearbyResult>;
   /** Owner: everyone who has signed up (except owners), A–Z by name, with booking counts. */
   ownerListCustomers(): Promise<CustomerSummary[]>;
   /** Owner: every community, including paused ones, sorted by name. */
@@ -76,4 +82,16 @@ export interface PropertyInput {
   name: string;
   placementStartMinutes: number;
   enabled: boolean;
+}
+
+export interface NearbyResult {
+  community: string;
+  people: number;
+  devices: number;
+  pushSent: number;
+  pushFailed: number;
+  textsWanted: number;
+  textsSent: number;
+  textsFailed: number;
+  textsReady: boolean;
 }

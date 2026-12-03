@@ -2,7 +2,9 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Dialog } from "../components/ui";
 import { useData } from "../data/DataContext";
+import type { PushStatus } from "../data/push";
 import type { EmailPrefs, Property } from "../data/types";
+import { prettyPhone } from "./OwnerCustomers";
 import { api } from "../payments/api";
 import { SavedCards } from "../payments/SavedCards";
 
@@ -85,6 +87,8 @@ export function Account() {
 
       {!user?.isOwner && <Notifications />}
 
+      {!user?.isOwner && <NearbyAlerts />}
+
       {!user?.isOwner && (
         data.mode === "live" ? (
           <div className="card pad"><SavedCards consent={consent} /></div>
@@ -101,7 +105,7 @@ export function Account() {
   );
 }
 
-const NOTIFY: { key: keyof EmailPrefs; title: string; detail: string }[] = [
+const NOTIFY: { key: Exclude<keyof EmailPrefs, "nearbyTexts">; title: string; detail: string }[] = [
   { key: "bookingConfirmations", title: "Booking confirmed or moved", detail: "Your pickup details after you pay, and a note if you reschedule. Your receipt is always emailed either way." },
   { key: "pickupPhotos", title: "Trash picked up", detail: "A note with the photo of your doorstep once we've collected your bags." },
   { key: "promotions", title: "Offers and announcements", detail: "Discounts and Trash Lads news. Off unless you turn it on, and you can turn it off anytime." },
@@ -114,6 +118,7 @@ function Notifications() {
     bookingConfirmations: user?.emailPrefs?.bookingConfirmations !== false,
     pickupPhotos: user?.emailPrefs?.pickupPhotos !== false,
     promotions: user?.emailPrefs?.promotions === true,
+    nearbyTexts: user?.emailPrefs?.nearbyTexts === true,
   };
   const [prefs, setPrefs] = useState<EmailPrefs>(current);
   const [saving, setSaving] = useState<keyof EmailPrefs | null>(null);
@@ -236,6 +241,109 @@ function DeleteAccount() {
           </div>
         </form>
       </Dialog>
+    </section>
+  );
+}
+
+const PUSH_HELP: Record<PushStatus, string> = {
+  on: "On for this device.",
+  off: "Off for this device.",
+  blocked: "Notifications are blocked for trashlads.com. Turn them on in your browser or phone settings, then come back here.",
+  "ios-install": "On iPhone and iPad: tap Share, then Add to Home Screen. Open Trash Lads from your Home Screen and turn this on there.",
+  unsupported: "This browser doesn't support notifications. Try Chrome, or turn on texts below.",
+  "not-ready": "Device notifications are coming soon. You can turn on texts below.",
+};
+
+/** Push to this device and/or a text when the Trash Lad is at the customer's community. */
+function NearbyAlerts() {
+  const { data, user } = useData();
+  const [status, setStatus] = useState<PushStatus | null>(null);
+  const [busy, setBusy] = useState<"push" | "text" | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const textsOn = user?.emailPrefs?.nearbyTexts === true;
+  const phone = user?.phone ? prettyPhone(user.phone) : null;
+
+  useEffect(() => {
+    data.pushStatus().then(setStatus).catch(() => setStatus("unsupported"));
+  }, [data]);
+
+  async function togglePush() {
+    setBusy("push");
+    setMsg(null);
+    try {
+      if (status === "on") await data.disablePush();
+      else await data.enablePush();
+      const next = await data.pushStatus();
+      setStatus(next);
+      setMsg({ ok: true, text: next === "on" ? "Notifications are on for this device." : "Notifications are off for this device." });
+    } catch (err) {
+      setMsg({ ok: false, text: (err as Error).message });
+      setStatus(await data.pushStatus().catch(() => "off" as PushStatus));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function toggleTexts(on: boolean) {
+    if (!user) return;
+    setBusy("text");
+    setMsg(null);
+    try {
+      await data.updateProfile({
+        emailPrefs: {
+          bookingConfirmations: user.emailPrefs?.bookingConfirmations !== false,
+          pickupPhotos: user.emailPrefs?.pickupPhotos !== false,
+          promotions: user.emailPrefs?.promotions === true,
+          nearbyTexts: on,
+        },
+      });
+      setMsg({ ok: true, text: on ? `We'll text ${phone} when your Trash Lad is nearby. Reply STOP anytime to stop.` : "Nearby texts are off." });
+    } catch (err) {
+      setMsg({ ok: false, text: (err as Error).message });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const canPush = status === "on" || status === "off";
+  return (
+    <section className="card pad stack" aria-labelledby="nearby-h">
+      <div>
+        <h2 id="nearby-h" className="sec-title">When your Trash Lad is nearby</h2>
+        <p className="muted small" style={{ marginTop: ".25rem" }}>Get a heads-up when your Trash Lad is at your community, so you can set your bags out or book a pickup.</p>
+      </div>
+      <ul className="toggles">
+        <li>
+          <div className="toggle-row" style={{ cursor: "default" }}>
+            <span className="toggle-text">
+              <strong>Notifications on this device</strong>
+              <span className="muted small">{status ? PUSH_HELP[status] : "Checking this device…"}</span>
+            </span>
+            {canPush && (
+              <button className={`btn btn-sm ${status === "on" ? "btn-outline" : "btn-dark"}`} disabled={busy !== null} onClick={togglePush}>
+                {busy === "push" ? "One moment…" : status === "on" ? "Turn off" : "Turn on"}
+              </button>
+            )}
+          </div>
+        </li>
+        <li>
+          <label className="toggle-row">
+            <span className="toggle-text">
+              <strong>Text me{phone ? ` at ${phone}` : ""}</strong>
+              <span className="muted small">
+                By turning this on, you agree to get automated texts from Trash Lads when your Trash Lad is at your community.
+                Message frequency varies. Msg &amp; data rates may apply. Reply STOP to opt out, HELP for help. Not required to use Trash Lads.
+              </span>
+            </span>
+            <input
+              type="checkbox" role="switch" className="switch" aria-checked={textsOn} checked={textsOn}
+              disabled={busy !== null || !phone} onChange={(e) => toggleTexts(e.target.checked)}
+            />
+          </label>
+        </li>
+      </ul>
+      {!phone && <p className="muted small">Add your mobile number above to get texts.</p>}
+      {msg && <p className={msg.ok ? "note" : "alert"} role="status">{msg.text}</p>}
     </section>
   );
 }

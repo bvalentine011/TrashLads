@@ -24,7 +24,9 @@ service cloud.firestore {
         && (!('emailPrefs' in request.resource.data) || validEmailPrefs(request.resource.data.emailPrefs));
     }
     function validEmailPrefs(p) {
-      return p is map && p.keys().hasOnly(['bookingConfirmations', 'pickupPhotos', 'promotions', 'promotionsUpdatedAt'])
+      return p is map && p.keys().hasOnly(['bookingConfirmations', 'pickupPhotos', 'promotions', 'promotionsUpdatedAt', 'nearbyTexts', 'nearbyTextsUpdatedAt'])
+        && (!('nearbyTexts' in p) || p.nearbyTexts is bool)
+        && (!('nearbyTextsUpdatedAt' in p) || p.nearbyTextsUpdatedAt is string)
         && (!('bookingConfirmations' in p) || p.bookingConfirmations is bool)
         && (!('pickupPhotos' in p) || p.pickupPhotos is bool)
         && (!('promotions' in p) || p.promotions is bool)

@@ -96,6 +96,8 @@ export function Owner() {
 
       {error && <p className="alert" role="alert">{error}</p>}
 
+      <NearbyButton properties={properties.filter((p) => p.enabled)} />
+
       <section aria-label="Night summary" className="card board">
         <div className="board-main">
           <p className="muted" style={{ fontWeight: 700 }}><span className="board-n" style={{ color: "var(--forest)" }}>{stops}</span>{stops === 1 ? "stop" : "stops"} booked</p>
@@ -412,5 +414,64 @@ function CompleteDialog({ booking, onClose }: { booking: Booking | null; onClose
         <button className="btn btn-outline" disabled={busy === "saving"} onClick={onClose}>Back</button>
       </div>
     </Dialog>
+  );
+}
+
+/** "I'm in the area": push + text to everyone signed up at one community. */
+function NearbyButton({ properties }: { properties: Property[] }) {
+  const { data } = useData();
+  const [pick, setPick] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  useEffect(() => {
+    if (!pick && properties.length) setPick(properties[0].id);
+  }, [properties, pick]);
+  const name = properties.find((p) => p.id === pick)?.name ?? "";
+
+  async function send() {
+    setBusy(true);
+    setResult(null);
+    try {
+      const r = await data.ownerAnnounceNearby(pick);
+      const parts = [
+        `${r.pushSent} ${r.pushSent === 1 ? "notification" : "notifications"}`,
+        r.textsReady ? `${r.textsSent} ${r.textsSent === 1 ? "text" : "texts"}` : null,
+      ].filter(Boolean).join(" and ");
+      const note = !r.textsReady && r.textsWanted ? ` Texts aren't set up yet, so ${r.textsWanted} ${r.textsWanted === 1 ? "person" : "people"} who want texts didn't get one.` : "";
+      const failed = r.pushFailed + r.textsFailed ? ` ${r.pushFailed + r.textsFailed} didn't go through.` : "";
+      setResult({ ok: true, text: `Sent ${parts} to people at ${r.community} (${r.people} signed up).${failed}${note}` });
+      setConfirming(false);
+    } catch (err) {
+      setResult({ ok: false, text: (err as Error).message });
+      setConfirming(false);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!properties.length) return null;
+  return (
+    <section className="card pad stack nearby" aria-labelledby="nearby-owner-h">
+      <h2 id="nearby-owner-h" className="sec-title">Let people know you're here</h2>
+      <div className="row" style={{ alignItems: "flex-end" }}>
+        <div className="field" style={{ flex: "1 1 12rem", margin: 0 }}>
+          <label htmlFor="nearby-pick">Community</label>
+          <select id="nearby-pick" className="input" value={pick} onChange={(e) => { setPick(e.target.value); setResult(null); }}>
+            {properties.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </div>
+        <button className="btn btn-primary" disabled={!pick || busy} onClick={() => setConfirming(true)}>I'm in the area</button>
+      </div>
+      <p className="muted small">Sends a notification to everyone signed up at the community who turned on alerts, and a text to those who asked for texts. Once every 30 minutes per community.</p>
+      {result && <p className={result.ok ? "note" : "alert"} role="status">{result.text}</p>}
+      <Dialog open={confirming} onClose={() => !busy && setConfirming(false)} title={`Tell ${name} you're here?`}>
+        <p>Everyone signed up at {name} who turned on alerts will get: <strong>"Trash Lads is at {name}. Your Trash Lad is here tonight."</strong></p>
+        <div className="row" style={{ marginTop: "1rem" }}>
+          <button className="btn btn-primary" disabled={busy} onClick={send}>{busy ? "Sending…" : "Send now"}</button>
+          <button className="btn btn-outline" disabled={busy} onClick={() => setConfirming(false)}>Cancel</button>
+        </div>
+      </Dialog>
+    </section>
   );
 }

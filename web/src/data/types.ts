@@ -105,6 +105,8 @@ export interface EmailPrefs {
   pickupPhotos: boolean;
   /** Offers and announcements. Off unless the customer turns it on (Privacy Policy, Section 3). */
   promotions: boolean;
+  /** Texts when the Trash Lad is at their community. Off unless turned on (texting consent). */
+  nearbyTexts: boolean;
 }
 
 export interface BookingDraft {

@@ -73,7 +73,7 @@ jobs:
             cloudbilling.googleapis.com cloudresourcemanager.googleapis.com serviceusage.googleapis.com \
             secretmanager.googleapis.com cloudfunctions.googleapis.com cloudbuild.googleapis.com \
             artifactregistry.googleapis.com run.googleapis.com eventarc.googleapis.com pubsub.googleapis.com \
-            cloudscheduler.googleapis.com firestore.googleapis.com firebaserules.googleapis.com \
+            cloudscheduler.googleapis.com fcm.googleapis.com fcmregistrations.googleapis.com firestore.googleapis.com firebaserules.googleapis.com \
             firebasehosting.googleapis.com identitytoolkit.googleapis.com iamcredentials.googleapis.com
 
       - name: Store the Stripe and email keys in Google Secret Manager
@@ -83,12 +83,19 @@ jobs:
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
           STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          TWILIO_ACCOUNT_SID: ${{ secrets.TWILIO_ACCOUNT_SID }}
+          TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
+          TWILIO_FROM: ${{ secrets.TWILIO_FROM }}
         run: |
           printf '%s' "$STRIPE_SECRET_KEY" | npx -y firebase-tools@14 functions:secrets:set STRIPE_SECRET_KEY --data-file=- --project "$PROJECT" --non-interactive
           # The webhook secret only exists after the first deploy; a placeholder lets that deploy go through.
           printf '%s' "${STRIPE_WEBHOOK_SECRET:-whsec_not_set_yet}" | npx -y firebase-tools@14 functions:secrets:set STRIPE_WEBHOOK_SECRET --data-file=- --project "$PROJECT" --non-interactive
           # Welcome and confirmation emails are skipped (not failed) until a real Resend key is added.
           printf '%s' "${RESEND_API_KEY:-re_not_set_yet}" | npx -y firebase-tools@14 functions:secrets:set RESEND_API_KEY --data-file=- --project "$PROJECT" --non-interactive
+          # "I'm in the area" texts are skipped (not failed) until Twilio is set up.
+          for k in TWILIO_ACCOUNT_SID TWILIO_AUTH_TOKEN TWILIO_FROM; do
+            printf '%s' "${!k:-not_set_yet}" | npx -y firebase-tools@14 functions:secrets:set "$k" --data-file=- --project "$PROJECT" --non-interactive
+          done
 
       - name: Deploy
         run: npx -y firebase-tools@14 deploy ${{ inputs.what == 'website only' && '--only hosting' || '' }} --project "$PROJECT" --non-interactive --force
@@ -98,7 +105,7 @@ jobs:
         # off Cloud Run's invoker check instead of granting allUsers. The functions check
         # every caller themselves (sign-in, or Stripe's signature).
         run: |
-          for fn in acceptTerms deleteMyAccount getCheckoutSetup startBookingPayment cancelMyBooking rescheduleMyPickup requestRefund ownerReviewRefund \
+          for fn in acceptTerms deleteMyAccount ownerAnnounceNearby savePushToken removePushToken getCheckoutSetup startBookingPayment cancelMyBooking rescheduleMyPickup requestRefund ownerReviewRefund \
                     ownerIssueRefund startSaveCard listMyCards removeMyCard ownerSetStatus ownerStartNight stripeWebhook; do
             svc=$(echo "$fn" | tr '[:upper:]' '[:lower:]')
             gcloud run services update "$svc" --region us-east1 --project "$PROJECT" --no-invoker-iam-check --quiet >/dev/null
@@ -111,7 +118,7 @@ jobs:
         if: ${{ inputs.what != 'website only' }}
         continue-on-error: true
         run: |
-          for s in STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET RESEND_API_KEY; do
+          for s in STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET RESEND_API_KEY TWILIO_ACCOUNT_SID TWILIO_AUTH_TOKEN TWILIO_FROM; do
             latest=$(gcloud secrets versions list "$s" --project "$PROJECT" --filter='state=ENABLED' --sort-by='~createTime' --limit=1 --format='value(name.basename())')
             [ -n "$latest" ] || continue
             n=0

@@ -9,7 +9,8 @@ import {
 import { getFunctions, httpsCallable } from "firebase/functions";
 import { checkCommunity, slugFor } from "./communities";
 import { buildCustomerList } from "./customers";
-import type { DataSource, PropertyInput, SignUpInput } from "./source";
+import { pushStatus, turnOffPush, turnOnPush } from "./push";
+import type { DataSource, NearbyResult, PropertyInput, SignUpInput } from "./source";
 import type { Booking, BookingStatus, NightTotals, Property, RefundRequest, SupportCategory, SupportRequest, SupportStatus } from "./types";
 
 function initFirebase(): FirebaseApp {
@@ -66,6 +67,7 @@ export function createFirebaseSource(): DataSource {
               bookingConfirmations: d.emailPrefs?.bookingConfirmations !== false,
               pickupPhotos: d.emailPrefs?.pickupPhotos !== false,
               promotions: d.emailPrefs?.promotions === true,
+              nearbyTexts: d.emailPrefs?.nearbyTexts === true,
             },
           });
         });
@@ -128,10 +130,23 @@ export function createFirebaseSource(): DataSource {
           pickupPhotos: patch.emailPrefs.pickupPhotos,
           promotions: patch.emailPrefs.promotions,
           promotionsUpdatedAt: new Date().toISOString(),
+          nearbyTexts: patch.emailPrefs.nearbyTexts,
+          nearbyTextsUpdatedAt: new Date().toISOString(),
         };
       }
       await setDoc(doc(db, "users", uid()), data, { merge: true });
     },
+
+    pushStatus: () => pushStatus(),
+    async enablePush() {
+      const token = await turnOnPush();
+      await call("savePushToken", { token, userAgent: navigator.userAgent });
+    },
+    async disablePush() {
+      const token = await turnOffPush();
+      if (token) await call("removePushToken", { token }).catch(() => undefined);
+    },
+    ownerAnnounceNearby: (propertyId: string) => call("ownerAnnounceNearby", { propertyId }) as Promise<NearbyResult>,
 
     async ownerListCustomers() {
       const [users, bookings, props] = await Promise.all([

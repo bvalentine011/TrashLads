@@ -71,6 +71,8 @@ export function createDemoSource(): DataSource {
   const users = new Map<string, SessionUser>(saved ? saved.users.map((u) => [u.uid, u]) : [[RESIDENT.uid, { ...RESIDENT }], [OWNER.uid, { ...OWNER }]]);
   let session: SessionUser | null = saved?.session ? users.get(saved.session) ?? null : null;
   const bookings = new Map((saved?.bookings ?? sampleBookings()).map((b) => [b.id, b]));
+  let demoPush = false;
+  const demoAnnounced = new Map<string, number>();
   /** Demo pickup photos live only for this browser tab. */
   const demoPhotos = new Map<string, string>();
   const refunds = new Map<string, RefundRequest>((saved?.refunds ?? []).map((r) => [r.id, r]));
@@ -336,6 +338,30 @@ export function createDemoSource(): DataSource {
       refunds.set(r.id, r);
       refundBooking(b, amt);
       emit();
+    },
+    async pushStatus() {
+      return demoPush ? "on" : "off";
+    },
+    async enablePush() {
+      await wait();
+      demoPush = true;
+    },
+    async disablePush() {
+      await wait();
+      demoPush = false;
+    },
+    async ownerAnnounceNearby(propertyId) {
+      owner();
+      await wait();
+      const p = PROPERTIES.find((x) => x.id === propertyId);
+      if (!p || !p.enabled) throw new Error("That community isn't taking bookings.");
+      const last = demoAnnounced.get(propertyId);
+      if (last && Date.now() - last < 30 * 60_000) {
+        const mins = Math.floor((Date.now() - last) / 60_000);
+        throw new Error(`You let ${p.name} know ${mins === 0 ? "just now" : `${mins} min ago`}. You can send again in ${30 - mins} min.`);
+      }
+      demoAnnounced.set(propertyId, Date.now());
+      return { community: p.name, people: 14, devices: 9, pushSent: 9, pushFailed: 0, textsWanted: 4, textsSent: 4, textsFailed: 0, textsReady: true };
     },
     async ownerListCustomers() {
       owner();
