@@ -245,7 +245,7 @@ function DeleteAccount() {
   );
 }
 
-const PUSH_HELP: Record<PushStatus, string> = {
+export const PUSH_HELP: Record<PushStatus, string> = {
   on: "On for this device.",
   off: "Off for this device.",
   blocked: "Notifications are blocked for trashlads.com. Turn them on in your browser or phone settings, then come back here.",

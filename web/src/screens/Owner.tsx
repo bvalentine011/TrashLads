@@ -5,6 +5,8 @@ import { Bags, Dialog, Plate, shortRef, StatusBadge } from "../components/ui";
 import { useData, useLive } from "../data/DataContext";
 import { CAPACITY, clock, easternNow, formatDate, money, SCHEDULE } from "../data/rules";
 import type { Booking, BookingStatus, Property, RefundRequest } from "../data/types";
+import type { PushStatus } from "../data/push";
+import { PUSH_HELP } from "./Account";
 
 const ON_ROUTE: BookingStatus[] = ["confirmed", "in_progress", "completed", "missed"];
 
@@ -95,6 +97,8 @@ export function Owner() {
       </div>
 
       {error && <p className="alert" role="alert">{error}</p>}
+
+      <OwnerPhoneAlerts />
 
       <NearbyButton properties={properties.filter((p) => p.enabled)} />
 
@@ -472,6 +476,52 @@ function NearbyButton({ properties }: { properties: Property[] }) {
           <button className="btn btn-outline" disabled={busy} onClick={() => setConfirming(false)}>Cancel</button>
         </div>
       </Dialog>
+    </section>
+  );
+}
+
+/** Owner: a notification on this phone for every new paid booking (an email always goes out too). */
+function OwnerPhoneAlerts() {
+  const { data } = useData();
+  const [status, setStatus] = useState<PushStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    data.pushStatus().then(setStatus).catch(() => setStatus("unsupported"));
+  }, [data]);
+
+  async function toggle() {
+    setBusy(true);
+    setError(null);
+    try {
+      if (status === "on") await data.disablePush();
+      else await data.enablePush();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setStatus(await data.pushStatus().catch(() => "off" as PushStatus));
+      setBusy(false);
+    }
+  }
+
+  const can = status === "on" || status === "off";
+  return (
+    <section className="card pad owner-alerts" aria-labelledby="owner-alerts-h">
+      <div className="toggle-row" style={{ cursor: "default", padding: 0 }}>
+        <span className="toggle-text">
+          <strong id="owner-alerts-h">New booking alerts on this phone</strong>
+          <span className="muted small">
+            {status === "on" ? "On. You'll get a notification for every paid booking." : status ? PUSH_HELP[status] : "Checking this device…"}
+            {" "}You also get an email for each one.
+          </span>
+        </span>
+        {can && (
+          <button className={`btn btn-sm ${status === "on" ? "btn-outline" : "btn-dark"}`} disabled={busy} onClick={toggle}>
+            {busy ? "One moment…" : status === "on" ? "Turn off" : "Turn on"}
+          </button>
+        )}
+      </div>
+      {error && <p className="alert" role="alert" style={{ marginTop: ".6rem" }}>{error}</p>}
     </section>
   );
 }

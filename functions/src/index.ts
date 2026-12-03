@@ -15,6 +15,7 @@ import { StripeGateway } from "./adapters/stripeGateway";
 import { resendSender } from "./adapters/resend";
 import { twilioSender } from "./adapters/twilio";
 import { announceNearby, type NearbyDeps } from "./services/nearby";
+import { alertOwnerNewBooking } from "./services/ownerAlerts";
 import { sendConfirmationIfNewlyConfirmed, sendPickedUpIfNewlyCompleted, sendPickupMovedIfMoved, sendWelcome, type EmailDeps } from "./services/emails";
 import type { Booking } from "./domain/types";
 import { ROLES } from "./config";
@@ -242,6 +243,33 @@ export const purgeOldPhotos = onSchedule({ region, secrets, schedule: "every day
 
 // ---------- "I'm in the area": push notifications and texts ----------
 
+/** Sends a data-only web push (shown by /sw.js) and reports tokens that no longer work. */
+async function pushTo(tokens: string[], msg: { title: string; body: string; link: string }) {
+  let sent = 0, failed = 0;
+  const dead: string[] = [];
+  for (let i = 0; i < tokens.length; i += 500) {
+    const chunk = tokens.slice(i, i + 500);
+    const res = await getMessaging().sendEachForMulticast({
+      tokens: chunk,
+      data: { title: msg.title, body: msg.body, link: msg.link },
+      webpush: { headers: { Urgency: "high", TTL: "3600" } },
+    });
+    sent += res.successCount;
+    failed += res.failureCount;
+    res.responses.forEach((r, j) => {
+      const code = r.error?.code ?? "";
+      if (code.includes("registration-token-not-registered") || code.includes("invalid-registration-token") || code.includes("invalid-argument")) dead.push(chunk[j]);
+    });
+  }
+  return { sent, failed, deadTokens: dead };
+}
+
+async function removeTokens(tokens: string[]) {
+  const batch = db.batch();
+  tokens.forEach((t) => batch.delete(db.collection("pushTokens").doc(tokenId(t))));
+  await batch.commit();
+}
+
 const tokenId = (token: string) => createHash("sha256").update(token).digest("hex").slice(0, 40);
 
 /** A customer turned on notifications on this device. */
@@ -249,7 +277,7 @@ export const savePushToken = callable(async (_ctx, caller, data) => {
   const token = data.token;
   if (typeof token !== "string" || token.length < 20 || token.length > 4096) throw new AppError("invalid-argument", "That device couldn't be registered.");
   await db.collection("pushTokens").doc(tokenId(token)).set({
-    token, uid: caller.uid, createdAt: FieldValue.serverTimestamp(),
+    token, uid: caller.uid, owner: caller.isOwner, createdAt: FieldValue.serverTimestamp(),
     userAgent: typeof data.userAgent === "string" ? data.userAgent.slice(0, 300) : "",
   });
   return { saved: true };
@@ -292,30 +320,8 @@ function nearbyDeps(): NearbyDeps {
       }
       return out;
     },
-    async sendPush(tokens, msg) {
-      let sent = 0, failed = 0;
-      const dead: string[] = [];
-      for (let i = 0; i < tokens.length; i += 500) {
-        const chunk = tokens.slice(i, i + 500);
-        const res = await getMessaging().sendEachForMulticast({
-          tokens: chunk,
-          data: { title: msg.title, body: msg.body, link: msg.link },
-          webpush: { headers: { Urgency: "high", TTL: "3600" } },
-        });
-        sent += res.successCount;
-        failed += res.failureCount;
-        res.responses.forEach((r, j) => {
-          const code = r.error?.code ?? "";
-          if (code.includes("registration-token-not-registered") || code.includes("invalid-registration-token") || code.includes("invalid-argument")) dead.push(chunk[j]);
-        });
-      }
-      return { sent, failed, deadTokens: dead };
-    },
-    async removePushTokens(tokens) {
-      const batch = db.batch();
-      tokens.forEach((t) => batch.delete(db.collection("pushTokens").doc(tokenId(t))));
-      await batch.commit();
-    },
+    sendPush: pushTo,
+    removePushTokens: removeTokens,
     sendText: twilioSender(TWILIO_ACCOUNT_SID.value(), TWILIO_AUTH_TOKEN.value(), TWILIO_FROM.value()),
     async lastAnnouncedAt(propertyId) {
       const s = await db.collection("nearbyLast").doc(propertyId).get();
@@ -342,5 +348,29 @@ export const ownerAnnounceNearby = onCall(
       logger.error("nearby announcement failed", { error: (err as Error).message });
       throw new HttpsError("internal", "Something went wrong. Try again.");
     }
+  },
+);
+
+/** Owner: an email and a phone notification for every newly paid booking. */
+export const ownerNewBookingAlert = onDocumentUpdated(
+  { document: "bookings/{bookingId}", region, secrets: [RESEND_API_KEY] },
+  async (event) => {
+    const before = event.data?.before.data() as Booking | undefined;
+    const after = event.data?.after.data() as Booking | undefined;
+    if (!after || after.status !== "confirmed" || before?.status === "confirmed") return;
+    const result = await alertOwnerNewBooking(
+      {
+        email: emailDeps(),
+        async ownerPushTokens() {
+          const q = await db.collection("pushTokens").where("owner", "==", true).get();
+          return q.docs.map((d) => String(d.get("token")));
+        },
+        sendPush: pushTo,
+        removePushTokens: removeTokens,
+      },
+      before,
+      { ...after, id: event.params.bookingId },
+    );
+    logger.info("owner new-booking alert", { bookingId: event.params.bookingId, ...result });
   },
 );

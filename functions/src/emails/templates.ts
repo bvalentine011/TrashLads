@@ -417,3 +417,48 @@ ${button("View my pickups", `${SITE.url}/pickups`)}
   ].join("\n");
   return { subject: `Your pickup moved to ${to}`, html, text };
 }
+
+export interface OwnerNewBookingInput {
+  bookingId: string;
+  serviceDate: string;
+  propertyName: string;
+  buildingLabel: string;
+  unitLabel: string;
+  bagCount: number;
+  totalCents: number;
+  customerName: string;
+  customerPhone?: string;
+  instructions?: string;
+}
+
+/** One line for the push notification and email preview: "Cassia Lane, Unit 212 · 2 bags · Thu, Dec 3 · $14.00" */
+export function ownerBookingLine(b: OwnerNewBookingInput): string {
+  const d = new Date(`${b.serviceDate}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+  const where = [b.propertyName, b.buildingLabel && `Bldg ${b.buildingLabel}`, b.unitLabel && `Unit ${b.unitLabel}`].filter(Boolean).join(", ");
+  return `${where}, ${b.bagCount} bag${b.bagCount === 1 ? "" : "s"}, ${d}, ${money(b.totalCents)}`;
+}
+
+export function ownerNewBookingEmail(b: OwnerNewBookingInput): EmailContent {
+  const date = longDate(b.serviceDate);
+  const rows: [string, string][] = [
+    ["Night", date],
+    ["Where", [b.propertyName, b.buildingLabel && `Building ${b.buildingLabel}`, b.unitLabel && `Unit ${b.unitLabel}`].filter(Boolean).join(", ")],
+    ["Bags", String(b.bagCount)],
+    ["Paid", money(b.totalCents)],
+    ["Customer", b.customerName],
+    ...(b.customerPhone ? ([["Phone", b.customerPhone]] as [string, string][]) : []),
+    ...(b.instructions?.trim() ? ([["Note", b.instructions.trim().slice(0, 300)]] as [string, string][]) : []),
+  ];
+  const detail = rows
+    .map(([k, v]) => `<tr><td style="padding:7px 12px 7px 0;color:${C.muted};font-size:14px;white-space:nowrap;border-bottom:1px solid ${C.line};">${k}</td><td style="padding:7px 0;font-weight:700;color:${C.forest};border-bottom:1px solid ${C.line};">${escapeHtml(v)}</td></tr>`)
+    .join("");
+  const html = frame(
+    ownerBookingLine(b),
+    `<h1 style="margin:0 0 14px;font-size:24px;line-height:1.2;color:${C.forest};">New pickup booked</h1>
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%">${detail}</table>
+${button("Open tonight's route", `${SITE.url}/owner`)}
+<p style="margin:14px 0 0;color:${C.muted};font-size:13px;">Booking ref ${escapeHtml(b.bookingId.slice(0, 8).toUpperCase())}</p>`,
+  );
+  const text = ["New pickup booked", "", ...rows.map(([k, v]) => `${k}: ${v}`), "", `Route: ${SITE.url}/owner`].join("\n");
+  return { subject: `New pickup: ${b.propertyName}, ${date}`, html, text };
+}

@@ -79,6 +79,11 @@ export const EMAIL = {
   replyTo: "",
 } as const;
 
+export const OWNER_ALERTS = {
+  /** Who gets an email for every paid booking. */
+  emails: ["bvalentine011@gmail.com"],
+} as const;
+
 export const PHOTOS = {
   /** Proof-of-pickup photos are deleted this many days after they're taken. */
   retentionDays: 30,
