@@ -61,7 +61,7 @@ export function Account() {
       </div>
 
       <form className="card pad stack" onSubmit={save}>
-        <h2 className="sec-title">{user?.isOwner ? "Your details" : "Your details and usual pickup spot"}</h2>
+        <h2 className="sec-title">My Details</h2>
         <div className="grid2">
           <div className="field"><label htmlFor="a-name">Name</label><input id="a-name" className="input" value={f.name} onChange={set("name")} autoComplete="name" /></div>
           <div className="field"><label htmlFor="a-phone">Mobile phone</label><input id="a-phone" className="input" type="tel" value={f.phone} onChange={set("phone")} autoComplete="tel" /></div>
