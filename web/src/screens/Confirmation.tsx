@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { PickupTicket } from "../components/PickupTicket";
 import { shortRef, StatusBadge } from "../components/ui";
 import { useData, useLive } from "../data/DataContext";
-import { addDays, clock, formatDate, money, SCHEDULE } from "../data/rules";
+import { clock, formatDate, money, SCHEDULE } from "../data/rules";
 import type { Booking, Property } from "../data/types";
 
 export function Confirmation() {
@@ -75,13 +75,10 @@ export function Confirmation() {
       </section>
 
       <section className="card pad" aria-labelledby="rem-h">
-        <h2 id="rem-h" className="sec-title">Your reminders</h2>
-        <p className="muted small" style={{ marginTop: ".25rem" }}>We'll send these once text and email reminders are switched on.</p>
+        <h2 id="rem-h" className="sec-title">What we'll email you</h2>
         <ol className="reminders">
-          <li><p className="k">Now</p><p>Booking confirmation with your reference, {ref}.</p></li>
-          <li><p className="k">{formatDate(addDays(booking.serviceDate, -1), "day")}, evening</p><p>Reminder that pickup is tomorrow night.</p></li>
-          <li><p className="k">{formatDate(booking.serviceDate, "day")}, {clock(placementStart - 60)}</p><p>Bags out between {clock(placementStart)} and {clock(SCHEDULE.windowStartMinutes)}.</p></li>
-          <li><p className="k">After pickup</p><p>A note when your bags are taken down.</p></li>
+          <li><p className="k">Now</p><p>Your confirmation and receipt, with your reference, {ref}.</p></li>
+          <li><p className="k">After pickup</p><p>A note with a photo once your bags are taken down.</p></li>
         </ol>
       </section>
 

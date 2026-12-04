@@ -20,7 +20,7 @@ export async function deleteMyAccount(ctx: Ctx, caller: Caller, input: { confirm
   if (open.length) {
     throw new AppError(
       "failed-precondition",
-      `You have ${open.length} upcoming pickup${open.length === 1 ? "" : "s"}. Cancel ${open.length === 1 ? "it" : "them"} in My pickups first, or contact support.`,
+      `You have ${open.length} upcoming pickup${open.length === 1 ? "" : "s"}. Cancel ${open.length === 1 ? "it" : "them"} in My Pickups first, or contact support.`,
       "open-pickups",
     );
   }

@@ -193,7 +193,7 @@ export function createDemoSource(): DataSource {
       if (u.isOwner) throw new Error("The owner account can't be deleted from the app.");
       if (!password) throw new Error("That password isn't right. Try again.");
       const open = [...bookings.values()].filter((b) => b.uid === u.uid && ["pending_payment", "confirmed", "in_progress"].includes(b.status));
-      if (open.length) throw new Error(`You have ${open.length} upcoming pickup${open.length === 1 ? "" : "s"}. Cancel ${open.length === 1 ? "it" : "them"} in My pickups first, or contact support.`);
+      if (open.length) throw new Error(`You have ${open.length} upcoming pickup${open.length === 1 ? "" : "s"}. Cancel ${open.length === 1 ? "it" : "them"} in My Pickups first, or contact support.`);
       for (const b of bookings.values()) if (b.uid === u.uid) { b.contact = { name: "Deleted customer", phone: "", email: "" }; b.instructions = ""; }
       users.delete(u.uid);
       setSession(null);
@@ -291,7 +291,7 @@ export function createDemoSource(): DataSource {
       const t = totals(draft.serviceDate);
       if (t.stops + 1 > CAPACITY.maxStopsPerNight || t.bags + draft.bagCount > CAPACITY.maxBagsPerNight) throw new Error("That night is full. Choose another night.");
       const dupe = [...bookings.values()].some((b) => b.uid === u.uid && b.serviceDate === draft.serviceDate && b.propertyId === draft.propertyId && b.unitLabel === draft.unitLabel.toUpperCase() && ["confirmed", "in_progress", "completed"].includes(b.status));
-      if (dupe) throw new Error("You already have a pickup booked for this unit that night. Check My pickups.");
+      if (dupe) throw new Error("You already have a pickup booked for this unit that night. Check My Pickups.");
       const prop = PROPERTIES.find((p) => p.id === draft.propertyId);
       const known = prop?.buildings?.find((x) => x.label === draft.buildingLabel)?.units?.includes(draft.unitLabel.toUpperCase()) ?? false;
       const b: Booking = {

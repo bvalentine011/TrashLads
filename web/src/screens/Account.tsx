@@ -109,7 +109,7 @@ export function Account() {
 }
 
 const NOTIFY: { key: Exclude<keyof EmailPrefs, "nearbyTexts">; title: string; detail: string }[] = [
-  { key: "bookingConfirmations", title: "Booking confirmed or moved", detail: "Your pickup details after you pay, and a note if you reschedule. Your receipt is always emailed either way." },
+  { key: "bookingConfirmations", title: "Booking confirmed or moved", detail: "Your pickup details after you pay, and a note if you reschedule. Your receipt is emailed either way." },
   { key: "pickupPhotos", title: "Trash picked up", detail: "A note with the photo of your doorstep once we've collected your bags." },
   { key: "promotions", title: "Offers and announcements", detail: "Discounts and Trash Lads news. Off unless you turn it on, and you can turn it off anytime." },
 ];
@@ -226,7 +226,7 @@ function DeleteAccount() {
             <li>Your account and sign-in are deleted. This can't be undone.</li>
             <li>Your profile, saved pickup spot, email settings and pickup photos are deleted, and your saved cards are removed.</li>
             <li>Records of past pickups and payments are kept without your name, email or phone, for accounting and to resolve any disputes.</li>
-            <li>Upcoming pickups need to be canceled first, from My pickups.</li>
+            <li>Upcoming pickups need to be canceled first, from My Pickups.</li>
             <li>Deleting your account doesn't cancel anything you still owe.</li>
           </ul>
           <label className="check">

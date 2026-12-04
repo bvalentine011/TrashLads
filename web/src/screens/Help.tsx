@@ -19,7 +19,7 @@ const FAQ = [
   { q: "How do I cancel?", a: `In My Pickups, before ${clock(SCHEDULE.cancelCutoffMinutes)} on the pickup date. You get a full refund to your card.` },
   { q: "What if something went wrong?", a: "Report it below, or request a refund from the pickup in My Pickups. The owner reviews every request." },
   { q: "Do you take cardboard boxes?", a: "Yes, up to 10 flattened cardboard boxes, stacked by your door. On their own they're $8, or add them to a trash pickup for $3 more. Choose them when you book." },
-  { q: "What can't you take?", a: "Loose trash, boxes that aren't flattened, furniture, liquids, hazardous waste, or bags over about 30 lb." },
+  { q: "What can't you take?", a: "Loose trash, boxes that aren't flattened, furniture, liquids, hazardous waste or bags over about 30 lb." },
 ];
 
 export function Help() {

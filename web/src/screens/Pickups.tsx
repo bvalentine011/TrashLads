@@ -34,7 +34,7 @@ export function Pickups() {
     <>
       <div className="page-head">
         <div>
-          <h1 className="page-title">My pickups</h1>
+          <h1 className="page-title">My Pickups</h1>
           <p className="page-sub">Cancel or reschedule before {clock(SCHEDULE.cancelCutoffMinutes)} on the pickup date. Cancelling refunds you in full; rescheduling is free.</p>
           {moved && <p className="note" role="status" style={{ marginTop: ".6rem" }}>{moved}</p>}
         </div>

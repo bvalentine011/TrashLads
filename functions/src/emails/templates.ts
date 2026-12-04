@@ -102,9 +102,9 @@ export function welcomeEmail(input: { name?: string }): EmailContent {
   const who = firstName(input.name);
   const window = `${clock(SCHEDULE.windowStartMinutes)} and ${clock(SCHEDULE.windowEndMinutes)}`;
   const steps: [string, string][] = [
-    ["Book a night", `Pick a weeknight, how many bags, and whether you have flattened boxes. Same-day bookings are open until ${clock(SCHEDULE.sameDayCutoffMinutes)}.`],
+    ["Book a night", `Pick a weeknight, how many bags and whether you have flattened boxes. Same-day bookings are open until ${clock(SCHEDULE.sameDayCutoffMinutes)}.`],
     ["Set your bags out", "Tie them up and leave them outside your door by your community's bags-out time."],
-    ["We take it from there", `Your Trash Lad picks them up between ${window} and takes them to the compactor.`],
+    ["We take it from there", `Your Trash Lad picks them up between ${window} and takes them to your community's dumpster.`],
   ];
   const stepRows = steps
     .map(
@@ -240,9 +240,9 @@ export function receiptEmail(r: ReceiptInput & { name?: string }): EmailContent 
     `<h1 style="margin:0 0 10px;font-size:26px;line-height:1.2;color:${C.forest};">Thanks for your payment, ${escapeHtml(firstName(r.name))}.</h1>
 <p style="margin:0;">Here's your receipt for the trash pickup on ${escapeHtml(longDate(r.serviceDate))}.</p>
 ${receiptHtml(r)}
-${button("View my pickups", `${SITE.url}/pickups`)}`,
+${button("View My Pickups", `${SITE.url}/pickups`)}`,
   );
-  const text = [`Thanks for your payment, ${firstName(r.name)}.`, "", ...receiptText(r), "", `My pickups: ${SITE.url}/pickups`].join("\n");
+  const text = [`Thanks for your payment, ${firstName(r.name)}.`, "", ...receiptText(r), "", `My Pickups: ${SITE.url}/pickups`].join("\n");
   return { subject: `Your Trash Lads receipt (${receiptNumber(r.bookingId)})`, html, text };
 }
 
@@ -289,8 +289,8 @@ export function confirmationEmail(b: ConfirmationInput): EmailContent {
 <div style="padding-top:10px;font-size:13px;color:${C.muted};">Booking ref ${escapeHtml(ref)}</div>
 </td></tr></table>
 <p style="margin:22px 0 0;"><strong style="color:${C.forest};">Set your bags out between ${escapeHtml(bagsOutRange(b.placementStartMinutes).replace(" to ", " and "))}.</strong> Tie them up and leave them right outside your door.</p>
-${button("View my pickups", `${SITE.url}/pickups`)}
-<p style="margin:18px 0 0;color:${C.muted};font-size:14px;">Plans changed? Until ${cancelBy} on your pickup day you can reschedule for free or cancel for a full refund from My pickups.</p>
+${button("View My Pickups", `${SITE.url}/pickups`)}
+<p style="margin:18px 0 0;color:${C.muted};font-size:14px;">Plans changed? Until ${cancelBy} on your pickup day, you can reschedule for free or cancel for a full refund from My Pickups.</p>
 ${b.price ? receiptHtml({ bookingId: b.bookingId, serviceDate: b.serviceDate, price: b.price, paidAt: b.paidAt, paidWith: b.paidWith }) : ""}`,
   );
 
@@ -303,9 +303,9 @@ ${b.price ? receiptHtml({ bookingId: b.bookingId, serviceDate: b.serviceDate, pr
     `Booking ref: ${ref}`,
     "",
     `Set your bags out between ${bagsOutRange(b.placementStartMinutes).replace(" to ", " and ")}, tied up, right outside your door.`,
-    `Until ${cancelBy} on your pickup day you can reschedule for free or cancel for a full refund.`,
+    `Until ${cancelBy} on your pickup day, you can reschedule for free or cancel for a full refund.`,
     "",
-    `My pickups: ${SITE.url}/pickups`,
+    `My Pickups: ${SITE.url}/pickups`,
     ...(b.price ? ["", ...receiptText({ bookingId: b.bookingId, serviceDate: b.serviceDate, price: b.price, paidAt: b.paidAt, paidWith: b.paidWith })] : []),
   ].join("\n");
 
@@ -344,7 +344,7 @@ export function pickedUpEmail(b: PickedUpInput): EmailContent {
 
   const photoBlock = b.photoJpeg
     ? `<img src="cid:${cid}" width="504" alt="Photo of your doorstep after pickup" style="display:block;width:100%;max-width:504px;height:auto;border-radius:12px;margin:0 0 8px;">
-<div style="font-size:13px;color:${C.muted};margin-bottom:20px;">Taken at ${escapeHtml(at)}. You can also see it in My pickups for ${PHOTOS.retentionDays} days.</div>`
+<div style="font-size:13px;color:${C.muted};margin-bottom:20px;">Taken at ${escapeHtml(at)}. You can also see it in My Pickups for ${PHOTOS.retentionDays} days.</div>`
     : "";
 
   const html = frame(
@@ -360,7 +360,7 @@ ${button("Book your next pickup", `${SITE.url}/book`)}
     `Your trash is gone, ${who}.`,
     "",
     `We picked up ${bags} from ${place} at ${at} on ${date}.`,
-    b.photoJpeg ? `A photo of the pickup is attached, and in My pickups for ${PHOTOS.retentionDays} days: ${SITE.url}/pickups` : "",
+    b.photoJpeg ? `A photo of the pickup is attached, and in My Pickups for ${PHOTOS.retentionDays} days: ${SITE.url}/pickups` : "",
     "",
     `Book your next pickup: ${SITE.url}/book`,
     `Something not right? ${SITE.url}/help (booking ref ${ref})`,
@@ -415,8 +415,8 @@ export function pickupMovedEmail(b: MovedInput): EmailContent {
 <tr><td style="padding:6px 18px 10px;"><table role="presentation" cellpadding="0" cellspacing="0" width="100%">${detailRows}</table>
 <div style="padding-top:10px;font-size:13px;color:${C.muted};">Booking ref ${escapeHtml(b.bookingId.slice(0, 8).toUpperCase())}</div>
 </td></tr></table>
-${button("View my pickups", `${SITE.url}/pickups`)}
-<p style="margin:18px 0 0;color:${C.muted};font-size:14px;">Until ${cancelBy} on ${escapeHtml(to)} you can reschedule again or cancel for a full refund from My pickups.</p>`,
+${button("View My Pickups", `${SITE.url}/pickups`)}
+<p style="margin:18px 0 0;color:${C.muted};font-size:14px;">Until ${cancelBy} on ${escapeHtml(to)}, you can reschedule again or cancel for a full refund from My Pickups.</p>`,
   );
   const text = [
     `Your pickup moved to ${to}.`,
@@ -425,8 +425,8 @@ ${button("View my pickups", `${SITE.url}/pickups`)}
     "",
     ...rows.map(([k, v]) => `${k}: ${v}`),
     "",
-    `Until ${cancelBy} on ${to} you can reschedule again or cancel for a full refund.`,
-    `My pickups: ${SITE.url}/pickups`,
+    `Until ${cancelBy} on ${to}, you can reschedule again or cancel for a full refund.`,
+    `My Pickups: ${SITE.url}/pickups`,
   ].join("\n");
   return { subject: `Your pickup moved to ${to}`, html, text };
 }

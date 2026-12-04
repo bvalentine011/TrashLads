@@ -338,7 +338,7 @@ function MissedDialog({ booking, onClose }: { booking: Booking | null; onClose: 
     <Dialog open={!!booking} onClose={onClose} title={booking ? `Mark unit ${booking.unitLabel} missed` : ""}>
       <div className="field">
         <label htmlFor="miss-note">What happened?</label>
-        <input id="miss-note" className="input" placeholder="e.g. No bags out by 9 PM" value={note} onChange={(e) => setNote(e.target.value)} />
+        <input id="miss-note" className="input" placeholder="e.g. No bags out at 9 PM" value={note} onChange={(e) => setNote(e.target.value)} />
         <span className="hint">The resident sees this note in My Pickups.</span>
       </div>
       {error && <p className="alert" role="alert">{error}</p>}

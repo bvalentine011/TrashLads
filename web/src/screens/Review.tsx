@@ -35,7 +35,7 @@ export function Review() {
     <>
       <div className="page-head">
         <div>
-          <h1 className="page-title">Review &amp; pay</h1>
+          <h1 className="page-title">Review and pay</h1>
           <p className="page-sub">Check the details, then pay to confirm your pickup.</p>
         </div>
       </div>

@@ -72,7 +72,7 @@ function context(): { ctx: Ctx; stripe: Stripe } {
   if (cached) return cached;
   const key = STRIPE_SECRET_KEY.value();
   const livemode = assertKeyAllowed(key, process.env);
-  const stripe = new Stripe(key, { maxNetworkRetries: 2, appInfo: { name: "Trash Lad" } });
+  const stripe = new Stripe(key, { maxNetworkRetries: 2, appInfo: { name: "Trash Lads" } });
   cached = { stripe, ctx: { store: new FirestoreStore(db), gateway: new StripeGateway(stripe, livemode), now: () => new Date() } };
   return cached;
 }

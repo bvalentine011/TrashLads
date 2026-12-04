@@ -87,7 +87,7 @@ export class FirestoreStore implements Store {
       const [night, unit, existing] = await Promise.all([tx.get(nightRef), tx.get(unitRef), tx.get(bookingRef)]);
       if (existing.exists) throw new AppError("already-exists", "This checkout already exists.");
       if (unit.exists) {
-        throw new AppError("already-exists", "You already have a pickup booked for this unit that night. Check My pickups.", "unit-already-booked");
+        throw new AppError("already-exists", "You already have a pickup booked for this unit that night. Check My Pickups.", "unit-already-booked");
       }
       const stops = (night.get("stops") as number | undefined) ?? 0;
       const bags = (night.get("bags") as number | undefined) ?? 0;
@@ -174,7 +174,7 @@ export class FirestoreStore implements Store {
         tx.get(this.nights().doc(newDate)),
         tx.get(this.unitNights().doc(unitKey(moved))),
       ]);
-      if (newUnit.exists) throw new AppError("already-exists", "You already have a pickup booked for this unit that night. Check My pickups.", "unit-already-booked");
+      if (newUnit.exists) throw new AppError("already-exists", "You already have a pickup booked for this unit that night. Check My Pickups.", "unit-already-booked");
       const stops = (newNight.get("stops") as number | undefined) ?? 0;
       const bags = (newNight.get("bags") as number | undefined) ?? 0;
       if (stops + 1 > limits.maxStops || bags + b.bagCount > limits.maxBags) {

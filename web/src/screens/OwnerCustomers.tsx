@@ -70,7 +70,7 @@ export function OwnerCustomers() {
       {!all && !error && <p className="muted">Loading customers…</p>}
       {all && shown.length === 0 && (
         <div className="card empty">
-          {q ? <><p>No one matches "{q}"</p><p>Try part of a name, an email, or the last 4 digits of a phone number.</p></> : <><p>No customers yet</p><p>People show up here as soon as they create an account.</p></>}
+          {q ? <><p>No one matches "{q}"</p><p>Try part of a name, an email or the last 4 digits of a phone number.</p></> : <><p>No customers yet</p><p>People show up here as soon as they create an account.</p></>}
         </div>
       )}
 

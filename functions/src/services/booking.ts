@@ -45,7 +45,7 @@ export function loadLabel(bagCount: number, boxes?: boolean): string {
 export const DATE_MESSAGES: Record<ServiceDateProblem, string> = {
   invalid: "Choose a pickup date.",
   past: "That date has passed. Choose another night.",
-  weekend: "Trash Lad picks up Monday to Friday only.",
+  weekend: "Trash Lads picks up Monday to Friday only.",
   closed: "There's no service that night. Choose another night.",
   "too-far": "You can book up to 3 weeks ahead.",
   "same-day-closed": "Same-day booking closes at 8 PM. Choose a later night.",
@@ -122,7 +122,7 @@ export function validateRequest(req: unknown, now: Date): CreateBookingPaymentRe
 
 export function assertPropertyServed(p: Property | null): asserts p is Property {
   if (!p || !p.approved || !p.enabled) {
-    throw new AppError("failed-precondition", "Trash Lad doesn't serve this community yet.", "property-not-served");
+    throw new AppError("failed-precondition", "Trash Lads doesn't serve this community yet.", "property-not-served");
   }
 }
 
@@ -205,7 +205,7 @@ export async function createBookingPayment(ctx: Ctx, caller: Caller, raw: unknow
         currency: price.currency,
         customerId,
         saveForFutureOnSession: !!booking.saveCardConsent,
-        description: `Trash Lad pickup ${req.serviceDate}, ${loadLabel(req.bagCount, req.boxes)}`,
+        description: `Trash Lads pickup ${req.serviceDate}, ${loadLabel(req.bagCount, req.boxes)}`,
         metadata: { bookingId, uid: caller.uid, serviceDate: req.serviceDate, bagCount: String(req.bagCount), boxes: req.boxes ? "yes" : "no" },
       },
       `pi-${bookingId}`,
