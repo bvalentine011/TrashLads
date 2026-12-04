@@ -163,7 +163,7 @@ export interface PaymentGateway {
 export interface TermsAcceptance {
   uid: string;
   /** "terms_and_conditions" at sign-up; "service_terms" (service, cancellation and refund policy) at checkout. */
-  documentType: "terms_and_conditions" | "service_terms";
+  documentType: "terms_and_conditions" | "service_terms" | "privacy_policy";
   documentVersion: string;
   acceptedAt: string;
   /** The booking, for checkout acceptances. */

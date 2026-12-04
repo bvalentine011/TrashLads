@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CAPACITY, TERMS } from "../src/config";
+import { CAPACITY, PRIVACY, TERMS } from "../src/config";
 import { createBookingPayment, expireHolds } from "../src/services/booking";
 import { acceptRegistrationTerms } from "../src/services/terms";
 import { addUser, bookingRequest, setup } from "./fakes";
@@ -27,6 +27,16 @@ describe("createBookingPayment: server-side checks", () => {
     await expect(acceptRegistrationTerms(ctx, newbie, "2020-01-01", true)).rejects.toMatchObject({ reason: "terms-outdated" });
     await acceptRegistrationTerms(ctx, newbie, TERMS.registrationTermsVersion, true);
     await expect(createBookingPayment(ctx, newbie, bookingRequest())).resolves.toBeTruthy();
+  });
+
+  it("records the Privacy Policy agreement at sign-up, and rejects an outdated version", async () => {
+    const { ctx, store } = setup();
+    const newbie = addUser(store, "u_priv", false);
+    await expect(acceptRegistrationTerms(ctx, newbie, TERMS.registrationTermsVersion, true, "0.9")).rejects.toMatchObject({ reason: "privacy-outdated" });
+    await acceptRegistrationTerms(ctx, newbie, TERMS.registrationTermsVersion, true, PRIVACY.version);
+    const mine = store.acceptances.filter((a) => a.uid === "u_priv");
+    expect(mine.map((a) => a.documentType)).toEqual(["terms_and_conditions", "privacy_policy"]);
+    expect(mine[1]).toMatchObject({ documentVersion: PRIVACY.version, statement: "I have read and agree to the Trash Lads Privacy Policy." });
   });
 
   it("keeps a permanent record of each terms acceptance, with the order for checkouts", async () => {

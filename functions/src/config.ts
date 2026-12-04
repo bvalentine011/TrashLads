@@ -40,6 +40,9 @@ export const SCHEDULE = {
   closedDates: ["2026-11-26", "2026-11-27", "2026-12-24", "2026-12-25", "2027-01-01"] as const,
 } as const;
 
+/** Trash Lads Privacy Policy (web/src/screens/Privacy.tsx). Keep in step with PRIVACY there. */
+export const PRIVACY = { version: "1.0" } as const;
+
 export const TERMS = {
   /**
    * The Trash Lads Terms and Conditions, one document.

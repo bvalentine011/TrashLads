@@ -88,7 +88,7 @@ export function createFirebaseSource(): DataSource {
       await updateAuthProfile(cred.user, { displayName: input.name });
       await setDoc(doc(db, "users", cred.user.uid), { name: input.name, email: input.email, phone: input.phone });
       // Terms acceptance is recorded by the server, with its own timestamp.
-      await call("acceptTerms", { version: input.acceptedTermsVersion, ageConfirmed: input.ageConfirmed });
+      await call("acceptTerms", { version: input.acceptedTermsVersion, ageConfirmed: input.ageConfirmed, privacyVersion: input.privacyVersion });
     },
 
     async signOut() {

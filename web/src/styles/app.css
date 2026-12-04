@@ -252,6 +252,11 @@ dialog { border: 0; border-radius: var(--r-panel); padding: 0; width: min(520px,
 dialog::backdrop { background: rgb(16 42 38 / .55); }
 .dlg { padding: 1.5rem; display: grid; gap: 1rem; }
 .dlg h2 { font-size: 1.35rem; font-weight: 900; }
+.legal-scroll { max-height: min(34vh, 380px); overflow-y: auto; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--paper); overscroll-behavior: contain; }
+.legal-scroll:focus-visible { outline: 3px solid var(--hivis); outline-offset: 1px; }
+.legal-scroll > .card { border: 0; box-shadow: none; background: transparent; max-width: none !important; padding: 1rem; }
+.legal-scroll .page-title { font-size: 1.25rem; }
+.legal-scroll .sec-title { font-size: 1.05rem; }
 
 /* ---------- owner ---------- */
 .board { display: grid; gap: 1.5rem; padding: 1.5rem; }

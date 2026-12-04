@@ -83,7 +83,7 @@ export function TermsAndConditions() {
  * archived version, bump TERMS in functions/src/config.ts and web/src/data/rules.ts, and add the
  * old version to TermsAndConditions above.
  */
-function TermsV1_2() {
+export function TermsV1_2() {
   const { hash } = useLocation();
   useEffect(() => {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();

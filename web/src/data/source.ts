@@ -11,6 +11,8 @@ export interface SignUpInput {
   password: string;
   /** Account terms version the person ticked at sign-up. */
   acceptedTermsVersion: string;
+  /** Privacy Policy version agreed to in the sign-up dialog. */
+  privacyVersion: string;
   /** Ticked "I am 18 years of age or older." */
   ageConfirmed: boolean;
 }

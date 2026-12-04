@@ -3,6 +3,9 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 import { useData } from "../data/DataContext";
 import { DEMO_ACCOUNTS } from "../data/demoSource";
 import { TERMS } from "../data/rules";
+import { Dialog } from "../components/ui";
+import { TermsV1_2 } from "./Terms";
+import { PRIVACY, PrivacyPolicy } from "./Privacy";
 
 function friendly(err: unknown): string {
   const code = (err as { code?: string })?.code ?? "";
@@ -21,7 +24,10 @@ export function SignIn() {
   const [mode, setMode] = useState<"in" | "up" | "reset">("in");
   const [f, setF] = useState({ name: "", email: "", phone: "", password: "" });
   const [terms, setTerms] = useState(false);
+  const [privacy, setPrivacy] = useState(false);
   const [adult, setAdult] = useState(false);
+  const [agreeOpen, setAgreeOpen] = useState(false);
+  const [doc, setDoc] = useState<"terms" | "privacy">("terms");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const location = useLocation();
@@ -46,14 +52,27 @@ export function SignIn() {
     if (mode === "up") {
       if (f.name.trim().length < 2) return setError("Enter your name.");
       if (f.phone.replace(/\D/g, "").length < 10) return setError("Enter a 10-digit phone number.");
+      if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) return setError("Enter a valid email.");
       if (f.password.length < 8) return setError("Use a password with at least 8 characters.");
-      if (!terms) return setError("Check the box to agree to the Trash Lads Terms and Conditions.");
-      if (!adult) return setError("You must be 18 or older to create an account.");
+      // Their details are fine: show the Terms and Privacy Policy to agree to before the account is made.
+      setDoc("terms");
+      setAgreeOpen(true);
+      return;
     }
+    await run();
+  }
+
+  async function createAccount() {
+    if (!terms || !privacy || !adult) return;
+    setAgreeOpen(false);
+    await run();
+  }
+
+  async function run() {
     setBusy(true);
     try {
       if (mode === "in") await data.signIn(f.email, f.password);
-      else if (mode === "up") await data.signUp({ name: f.name.trim(), email: f.email.trim(), phone: f.phone, password: f.password, acceptedTermsVersion: TERMS.registrationTermsVersion, ageConfirmed: adult });
+      else if (mode === "up") await data.signUp({ name: f.name.trim(), email: f.email.trim(), phone: f.phone, password: f.password, acceptedTermsVersion: TERMS.registrationTermsVersion, privacyVersion: PRIVACY.version, ageConfirmed: adult });
       else {
         await data.sendPasswordReset(f.email.trim());
         setNotice("If there's an account for that email, a reset link is on its way.");
@@ -114,18 +133,6 @@ export function SignIn() {
             <input id="password" className="input" type="password" autoComplete={mode === "up" ? "new-password" : "current-password"} value={f.password} onChange={set("password")} />
           </div>
         )}
-        {mode === "up" && (
-          <label className="check">
-            <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} />
-            <span>I have read and agree to the <Link to="/terms" target="_blank">Trash Lads Terms and Conditions</Link>.</span>
-          </label>
-        )}
-        {mode === "up" && (
-          <label className="check">
-            <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} />
-            <span>I am 18 years of age or older.</span>
-          </label>
-        )}
         {error && <p className="alert" role="alert">{error}</p>}
         {notice && <p className="note" role="status">{notice}</p>}
         <button className="btn btn-primary btn-lg" disabled={busy}>
@@ -143,6 +150,35 @@ export function SignIn() {
         </div>
         <p className="muted small" style={{ textAlign: "center" }}><Link to="/terms">Terms and Conditions</Link> &nbsp;|&nbsp; <Link to="/privacy">Privacy Policy</Link></p>
       </form>
+
+      <Dialog open={agreeOpen} onClose={() => setAgreeOpen(false)} title="Before you create your account">
+        <p className="muted small">Please read the Trash Lads Terms and Conditions and Privacy Policy, then agree to both.</p>
+        <div className="tabs" role="tablist" aria-label="Document" style={{ marginBottom: 0 }}>
+          <button type="button" role="tab" aria-selected={doc === "terms"} className="tab" onClick={() => setDoc("terms")}>Terms and Conditions</button>
+          <button type="button" role="tab" aria-selected={doc === "privacy"} className="tab" onClick={() => setDoc("privacy")}>Privacy Policy</button>
+        </div>
+        <div className="legal-scroll" tabIndex={0} aria-label={doc === "terms" ? "Terms and Conditions" : "Privacy Policy"} key={doc}>
+          {doc === "terms" ? <TermsV1_2 /> : <PrivacyPolicy />}
+        </div>
+        <div className="stack" style={{ gap: ".6rem" }}>
+          <label className="check">
+            <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} />
+            <span>{TERMS.registrationStatement}</span>
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={privacy} onChange={(e) => setPrivacy(e.target.checked)} />
+            <span>I have read and agree to the Trash Lads Privacy Policy.</span>
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} />
+            <span>I am 18 years of age or older.</span>
+          </label>
+        </div>
+        <div className="row">
+          <button type="button" className="btn btn-primary" disabled={!terms || !privacy || !adult || busy} onClick={createAccount}>Agree and create account</button>
+          <button type="button" className="btn btn-outline" onClick={() => setAgreeOpen(false)}>Go back</button>
+        </div>
+      </Dialog>
     </div>
   );
 }
