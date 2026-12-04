@@ -61,10 +61,10 @@ export function Review() {
               <div className="sum-row sum-discount"><span>Discount ({applied.code})</span><span>-{money(applied.price.discountCents ?? 0)}</span></div>
             )}
             <div className="sum-row sum-total"><span>Total</span><span>{money(total)}</span></div>
-            <DiscountBox bagCount={draft.bagCount} applied={applied} onApply={setDiscount} />
           </section>
           <section className="card pad" aria-labelledby="pay-h">
             <h2 id="pay-h" className="sec-title" style={{ marginBottom: "1rem" }}>Payment</h2>
+            <DiscountBox bagCount={draft.bagCount} applied={applied} onApply={setDiscount} />
             {data.mode === "demo" ? (
               <DemoCheckout draft={draft} total={total} discountCode={applied?.code} onConfirmed={done} onBack={back} />
             ) : (
@@ -131,7 +131,6 @@ function DemoCheckout({ draft, total, discountCode, onConfirmed, onBack }: { dra
 /** "Have a code?" The server checks it and returns the discounted price before anyone pays. */
 function DiscountBox({ bagCount, applied, onApply }: { bagCount: number; applied: DiscountPreview | null; onApply: (d: DiscountPreview | null) => void }) {
   const { data } = useData();
-  const [open, setOpen] = useState(false);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -144,7 +143,6 @@ function DiscountBox({ bagCount, applied, onApply }: { bagCount: number; applied
     try {
       onApply(await data.previewDiscount(code.trim(), bagCount));
       setCode("");
-      setOpen(false);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -160,13 +158,10 @@ function DiscountBox({ bagCount, applied, onApply }: { bagCount: number; applied
       </p>
     );
   }
-  if (!open) {
-    return <button type="button" className="btn-ghost small discount-open" onClick={() => setOpen(true)}>Have a discount code?</button>;
-  }
   return (
     <form className="discount-form" onSubmit={apply} noValidate>
-      <label htmlFor="disc" className="sr-only">Discount code</label>
-      <input id="disc" className="input" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Discount code" autoCapitalize="characters" autoComplete="off" autoFocus maxLength={20} />
+      <label htmlFor="disc" className="discount-label">Discount code</label>
+      <input id="disc" className="input" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Enter code" autoCapitalize="characters" autoComplete="off" maxLength={20} />
       <button className="btn btn-dark btn-sm" disabled={busy}>{busy ? "Checking…" : "Apply"}</button>
       {error && <p className="alert" role="alert" style={{ gridColumn: "1 / -1", margin: 0 }}>{error}</p>}
     </form>
