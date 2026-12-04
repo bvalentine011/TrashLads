@@ -33,7 +33,10 @@ describe("saved cards", () => {
     const { ctx, resident } = setup();
     const res = await preparePaymentElement(ctx, resident);
     expect(res.customerSessionClientSecret).toMatch(/^cuss_secret_cus_/);
-    expect(res.prices.map((p) => p.totalCents)).toEqual([1100, 1400, 1700]);
+    expect(res.prices.map((p) => [p.bagCount, p.boxes ?? false, p.totalCents])).toEqual([
+      [1, false, 1100], [2, false, 1400], [3, false, 1700],
+      [0, true, 800], [1, true, 1400], [2, true, 1700], [3, true, 2000],
+    ]);
     expect(res.savedCardConsent.version).toBe(TERMS.savedCardConsentVersion);
   });
 });

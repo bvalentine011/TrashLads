@@ -28,8 +28,8 @@ export function Review() {
     setDraft(null);
   };
   const back = (message: string) => nav("/book", { state: { message } });
-  const applied = discount && discount.price.bagCount === draft.bagCount ? discount : null;
-  const total = applied ? applied.price.totalCents : totalFor(draft.bagCount);
+  const applied = discount && discount.price.bagCount === draft.bagCount && !!discount.price.boxes === !!draft.boxes ? discount : null;
+  const total = applied ? applied.price.totalCents : totalFor(draft.bagCount, draft.boxes);
 
   return (
     <>
@@ -47,6 +47,7 @@ export function Review() {
           buildingLabel={draft.buildingLabel}
           unitLabel={draft.unitLabel}
           bagCount={draft.bagCount}
+          boxes={draft.boxes}
           instructions={draft.instructions}
           actions={{
             date: <Link to="/book" className="btn-ghost small">Change date or bags</Link>,
@@ -56,7 +57,8 @@ export function Review() {
         <div className="pay-panel">
           <section className="order" aria-label="Order summary">
             <div className="sum-row"><span>Pickup fee</span><span>{money(PRICING.baseFeeCents)}</span></div>
-            <div className="sum-row"><span>{draft.bagCount} bag{draft.bagCount > 1 ? "s" : ""} × {money(PRICING.perBagCents)}</span><span>{money(PRICING.perBagCents * draft.bagCount)}</span></div>
+            {draft.bagCount > 0 && <div className="sum-row"><span>{draft.bagCount} bag{draft.bagCount > 1 ? "s" : ""} × {money(PRICING.perBagCents)}</span><span>{money(PRICING.perBagCents * draft.bagCount)}</span></div>}
+            {draft.boxes && <div className="sum-row"><span>Flattened boxes (up to {PRICING.maxBoxes})</span><span>{draft.bagCount > 0 ? money(PRICING.boxAddOnCents) : "Included"}</span></div>}
             {applied && (
               <div className="sum-row sum-discount"><span>Discount ({applied.code})</span><span>-{money(applied.price.discountCents ?? 0)}</span></div>
             )}
@@ -64,7 +66,7 @@ export function Review() {
           </section>
           <section className="card pad" aria-labelledby="pay-h">
             <h2 id="pay-h" className="sec-title" style={{ marginBottom: "1rem" }}>Payment</h2>
-            <DiscountBox bagCount={draft.bagCount} applied={applied} onApply={setDiscount} />
+            <DiscountBox bagCount={draft.bagCount} boxes={draft.boxes} applied={applied} onApply={setDiscount} />
             {data.mode === "demo" ? (
               <DemoCheckout draft={draft} total={total} discountCode={applied?.code} onConfirmed={done} onBack={back} />
             ) : (
@@ -129,7 +131,7 @@ function DemoCheckout({ draft, total, discountCode, onConfirmed, onBack }: { dra
 }
 
 /** "Have a code?" The server checks it and returns the discounted price before anyone pays. */
-function DiscountBox({ bagCount, applied, onApply }: { bagCount: number; applied: DiscountPreview | null; onApply: (d: DiscountPreview | null) => void }) {
+function DiscountBox({ bagCount, boxes, applied, onApply }: { bagCount: number; boxes?: boolean; applied: DiscountPreview | null; onApply: (d: DiscountPreview | null) => void }) {
   const { data } = useData();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -141,7 +143,7 @@ function DiscountBox({ bagCount, applied, onApply }: { bagCount: number; applied
     setBusy(true);
     setError(null);
     try {
-      onApply(await data.previewDiscount(code.trim(), bagCount));
+      onApply(await data.previewDiscount(code.trim(), bagCount, boxes));
       setCode("");
     } catch (err) {
       setError((err as Error).message);

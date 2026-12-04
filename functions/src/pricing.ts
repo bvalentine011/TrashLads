@@ -8,6 +8,9 @@ export interface PriceBreakdown {
   perBagCents: number;
   bagSubtotalCents: number;
   subtotalCents: number;
+  /** Up to 10 flattened cardboard boxes. On their own they cost the pickup fee; with bags, boxCents is added. */
+  boxes?: boolean;
+  boxCents?: number;
   /** Discount code applied, and how much it took off (before tax). */
   discountCode?: string;
   discountCents?: number;
@@ -28,13 +31,18 @@ export function isAllowedBagCount(n: unknown): n is 1 | 2 | 3 {
   return typeof n === "number" && (PRICING.allowedBagCounts as readonly number[]).includes(n);
 }
 
-/** $8 base + $3 per bag: 1 bag = $11, 2 = $14, 3 = $17, before any tax and discount. */
-export function priceFor(bagCount: number, discount?: DiscountTerms): PriceBreakdown {
-  if (!isAllowedBagCount(bagCount)) {
-    throw new AppError("invalid-argument", "Choose 1, 2 or 3 bags.");
+/**
+ * $8 pickup fee + $3 per bag: 1 bag = $11, 2 = $14, 3 = $17.
+ * Flattened cardboard boxes (up to 10): $8 on their own, or +$3 with bags (1 bag + boxes = $14).
+ * Before any tax and discount.
+ */
+export function priceFor(bagCount: number, discount?: DiscountTerms, boxes = false): PriceBreakdown {
+  if (!(isAllowedBagCount(bagCount) || (boxes && bagCount === 0))) {
+    throw new AppError("invalid-argument", boxes ? "Choose 0 to 3 bags with your boxes." : "Choose 1, 2 or 3 bags, or add boxes.");
   }
   const bagSubtotalCents = PRICING.perBagCents * bagCount;
-  const subtotalCents = PRICING.baseFeeCents + bagSubtotalCents;
+  const boxCents = boxes && bagCount > 0 ? PRICING.boxAddOnCents : 0;
+  const subtotalCents = PRICING.baseFeeCents + bagSubtotalCents + boxCents;
   let discountCents = 0;
   if (discount) {
     discountCents = discount.percentOff
@@ -50,6 +58,7 @@ export function priceFor(bagCount: number, discount?: DiscountTerms): PriceBreak
     baseFeeCents: PRICING.baseFeeCents,
     perBagCents: PRICING.perBagCents,
     bagSubtotalCents,
+    ...(boxes ? { boxes: true, boxCents } : {}),
     subtotalCents,
     ...(discount && discountCents > 0 ? { discountCode: discount.code, discountCents } : {}),
     taxCents,

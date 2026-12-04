@@ -138,8 +138,8 @@ export function createFirebaseSource(): DataSource {
       await setDoc(doc(db, "users", uid()), data, { merge: true });
     },
 
-    async previewDiscount(code: string, bagCount: number) {
-      return (await call("previewDiscountCode", { code, bagCount })) as import("../payments/api").DiscountPreview;
+    async previewDiscount(code: string, bagCount: number, boxes?: boolean) {
+      return (await call("previewDiscountCode", { code, bagCount, boxes: !!boxes })) as import("../payments/api").DiscountPreview;
     },
     async ownerListDiscounts() {
       const snap = await getDocs(collection(db, "discountCodes"));

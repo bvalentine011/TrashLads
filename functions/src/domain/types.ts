@@ -51,6 +51,8 @@ export interface Booking {
   locationUnverified: boolean;
   serviceDate: string;
   bagCount: number;
+  /** Up to 10 flattened cardboard boxes with this pickup. */
+  boxes?: boolean;
   instructions?: string;
   contact: { name: string; phone: string; email?: string };
   price: PriceBreakdown;

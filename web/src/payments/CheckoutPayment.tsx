@@ -41,7 +41,7 @@ export function CheckoutPayment(props: Props) {
   };
   useEffect(load, []);
 
-  const price = props.discount?.price ?? setup?.prices.find((p) => p.bagCount === props.draft.bagCount);
+  const price = props.discount?.price ?? setup?.prices.find((p) => p.bagCount === props.draft.bagCount && !!p.boxes === !!props.draft.boxes);
   const options = useMemo(
     () =>
       price && setup

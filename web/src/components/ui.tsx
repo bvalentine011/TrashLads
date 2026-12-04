@@ -26,6 +26,40 @@ export function TrashBag(p: SVGProps<SVGSVGElement>) {
   );
 }
 
+/** A stack of flattened cardboard boxes tied with twine. Drawn to sit beside the trash bag. */
+export function FlatBoxes(p: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 26 20" aria-hidden {...p}>
+      <g fill="currentColor">
+        <rect x="1.5" y="14.6" width="23" height="4.4" rx=".8" />
+        <rect x="2.4" y="9.3" width="21.2" height="4.4" rx=".8" transform="rotate(-3.5 13 11.5)" />
+        <rect x="2" y="4" width="22" height="4.4" rx=".8" transform="rotate(2.5 13 6.2)" />
+      </g>
+      {/* corrugated edges */}
+      <g fill="none" stroke="var(--box-line, #6B4423)" strokeOpacity={0.55} strokeWidth={0.9} strokeLinecap="round" strokeDasharray="1.2 1.3">
+        <path d="M3.5 16.8h19" />
+        <path d="M4 11.6l18-1.1" transform="rotate(-0.5 13 11)" />
+        <path d="M3.8 6.1l18.5.8" />
+      </g>
+      {/* twine */}
+      <path d="M13.3 2.9v17" fill="none" stroke="var(--box-twine, #F6F8F4)" strokeWidth={1.3} />
+      <circle cx="13.3" cy="3.3" r="1.1" fill="var(--box-twine, #F6F8F4)" />
+    </svg>
+  );
+}
+
+/** Bags plus, when added, the box stack: what's being picked up. */
+export function Load({ bags, boxes, small }: { bags: number; boxes?: boolean; small?: boolean }) {
+  const label = [bags ? `${bags} bag${bags === 1 ? "" : "s"}` : "", boxes ? "flattened boxes" : ""].filter(Boolean).join(" and ");
+  return (
+    <span className={`loadicons${small ? " sm" : ""}`} role="img" aria-label={label}>
+      {Array.from({ length: bags }, (_, i) => <TrashBag key={i} className="ic-bag" />)}
+      {boxes && bags > 0 && <span className="ic-plus" aria-hidden>+</span>}
+      {boxes && <FlatBoxes className="ic-box" />}
+    </span>
+  );
+}
+
 export function Bags({ count, small }: { count: number; small?: boolean }) {
   return (
     <span className={`bagicons${small ? " sm" : ""}`} role="img" aria-label={`${count} bag${count === 1 ? "" : "s"}`}>

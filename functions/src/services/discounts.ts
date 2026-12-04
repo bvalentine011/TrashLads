@@ -37,8 +37,8 @@ export async function checkDiscount(ctx: Ctx, caller: Caller, raw: unknown, igno
 }
 
 /** For the checkout screen: shows the discounted price before paying. */
-export async function previewDiscount(ctx: Ctx, caller: Caller, input: { code?: unknown; bagCount?: unknown }): Promise<{ code: string; description?: string; price: PriceBreakdown }> {
+export async function previewDiscount(ctx: Ctx, caller: Caller, input: { code?: unknown; bagCount?: unknown; boxes?: unknown }): Promise<{ code: string; description?: string; price: PriceBreakdown }> {
   const d = await checkDiscount(ctx, caller, input.code);
-  const price = priceFor(input.bagCount as number, { code: d.code, percentOff: d.percentOff, amountOffCents: d.amountOffCents });
+  const price = priceFor(input.bagCount as number, { code: d.code, percentOff: d.percentOff, amountOffCents: d.amountOffCents }, input.boxes === true);
   return { code: d.code, description: d.description, price };
 }

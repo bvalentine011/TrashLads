@@ -32,6 +32,13 @@ function firstName(name: string | undefined): string {
   return first ? first.slice(0, 40) : "there";
 }
 
+/** "2 bags", "1 bag + up to 10 flattened boxes", "Up to 10 flattened boxes" */
+export function loadText(bagCount: number, boxes?: boolean): string {
+  const bags = bagCount ? `${bagCount} bag${bagCount === 1 ? "" : "s"}` : "";
+  if (!boxes) return bags;
+  return bags ? `${bags} + up to 10 flattened boxes` : "Up to 10 flattened boxes";
+}
+
 export function money(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;
 }
@@ -95,7 +102,7 @@ export function welcomeEmail(input: { name?: string }): EmailContent {
   const who = firstName(input.name);
   const window = `${clock(SCHEDULE.windowStartMinutes)} and ${clock(SCHEDULE.windowEndMinutes)}`;
   const steps: [string, string][] = [
-    ["Book a night", `Pick a weeknight and how many bags. Same-day bookings are open until ${clock(SCHEDULE.sameDayCutoffMinutes)}.`],
+    ["Book a night", `Pick a weeknight, how many bags, and whether you have flattened boxes. Same-day bookings are open until ${clock(SCHEDULE.sameDayCutoffMinutes)}.`],
     ["Set your bags out", "Tie them up and leave them outside your door by your community's bags-out time."],
     ["We take it from there", `Your Trash Lad picks them up between ${window} and takes them to the compactor.`],
   ];
@@ -113,7 +120,7 @@ export function welcomeEmail(input: { name?: string }): EmailContent {
     `<h1 style="margin:0 0 12px;font-size:26px;line-height:1.2;color:${C.forest};">Welcome to Trash Lads, ${escapeHtml(who)}.</h1>
 <p style="margin:0 0 22px;">Your account is ready. No more late-night trips to the dumpster: book a pickup and we'll grab your bags right from your door.</p>
 <table role="presentation" cellpadding="0" cellspacing="0" width="100%">${stepRows}</table>
-<p style="margin:4px 0 0;color:${C.muted};">Pickups are ${money(PRICING.baseFeeCents)} plus ${money(PRICING.perBagCents)} per bag, up to ${Math.max(...PRICING.allowedBagCounts)} bags.</p>
+<p style="margin:4px 0 0;color:${C.muted};">Pickups are ${money(PRICING.baseFeeCents)} plus ${money(PRICING.perBagCents)} per bag, up to ${Math.max(...PRICING.allowedBagCounts)} bags. Up to 10 flattened cardboard boxes are ${money(PRICING.baseFeeCents)} on their own, or ${money(PRICING.boxAddOnCents)} more with your bags.</p>
 ${button("Book your first pickup", `${SITE.url}/book`)}
 <p style="margin:18px 0 0;color:${C.muted};font-size:14px;">Questions? ${EMAIL.replyTo ? "Just reply to this email or visit" : "Visit"} our <a href="${SITE.url}/help" style="color:${C.moss};">help page</a>.</p>`,
   );
@@ -125,7 +132,7 @@ ${button("Book your first pickup", `${SITE.url}/book`)}
     "",
     ...steps.map(([t, l], i) => `${i + 1}. ${t}: ${l}`),
     "",
-    `Pickups are ${money(PRICING.baseFeeCents)} plus ${money(PRICING.perBagCents)} per bag, up to ${Math.max(...PRICING.allowedBagCounts)} bags.`,
+    `Pickups are ${money(PRICING.baseFeeCents)} plus ${money(PRICING.perBagCents)} per bag, up to ${Math.max(...PRICING.allowedBagCounts)} bags. Up to 10 flattened cardboard boxes are ${money(PRICING.baseFeeCents)} on their own, or ${money(PRICING.boxAddOnCents)} more with your bags.`,
     "",
     `Book your first pickup: ${SITE.url}/book`,
     `Help: ${SITE.url}/help`,
@@ -142,6 +149,7 @@ export interface ConfirmationInput {
   buildingLabel: string;
   unitLabel: string;
   bagCount: number;
+  boxes?: boolean;
   instructions?: string;
   totalCents: number;
   /** Community's bags-out time, minutes after midnight. Defaults to the start of the pickup window. */
@@ -155,7 +163,7 @@ export interface ConfirmationInput {
 export interface ReceiptInput {
   bookingId: string;
   serviceDate: string;
-  price: { baseFeeCents: number; perBagCents: number; bagCount: number; taxCents: number; totalCents: number; discountCode?: string; discountCents?: number };
+  price: { baseFeeCents: number; perBagCents: number; bagCount: number; taxCents: number; totalCents: number; discountCode?: string; discountCents?: number; boxes?: boolean; boxCents?: number };
   paidAt?: string;
   paidWith?: { brand: string; last4: string; wallet?: string };
 }
@@ -185,7 +193,8 @@ function receiptLines(r: ReceiptInput): { items: [string, string][]; meta: [stri
   const p = r.price;
   const items: [string, string][] = [
     ["Pickup fee", money(p.baseFeeCents)],
-    [`Bags (${p.bagCount} × ${money(p.perBagCents)})`, money(p.perBagCents * p.bagCount)],
+    ...(p.bagCount ? ([[`Bags (${p.bagCount} × ${money(p.perBagCents)})`, money(p.perBagCents * p.bagCount)]] as [string, string][]) : []),
+    ...(p.boxes ? ([["Flattened boxes (up to 10)", p.boxCents ? money(p.boxCents) : "Included"]] as [string, string][]) : []),
     ...(p.discountCents ? ([[`Discount (${p.discountCode})`, `-${money(p.discountCents)}`]] as [string, string][]) : []),
     ["Tax", money(p.taxCents)],
     ["Total paid", money(p.totalCents)],
@@ -248,13 +257,13 @@ export function confirmationEmail(b: ConfirmationInput): EmailContent {
   const window = `${clock(SCHEDULE.windowStartMinutes)} – ${clock(SCHEDULE.windowEndMinutes)}`;
   const ref = b.bookingId.slice(0, 8).toUpperCase();
   const where = [b.buildingLabel && `Building ${b.buildingLabel}`, b.unitLabel && `Unit ${b.unitLabel}`].filter(Boolean).join(", ");
-  const bags = `${b.bagCount} bag${b.bagCount === 1 ? "" : "s"}`;
+  const bags = loadText(b.bagCount, b.boxes);
   const cancelBy = clock(SCHEDULE.customerCancelCutoffMinutes);
 
   const rows: [string, string][] = [
     ["Pickup night", date],
     ["Where", `${b.propertyName}${where ? `, ${where}` : ""}`],
-    ["Bags", bags],
+    ["Picking up", bags],
     ["Bags out", bagsOutRange(b.placementStartMinutes)],
     ["Pickup window", window],
     ...(b.price ? [] : ([["Paid", money(b.totalCents)]] as [string, string][])),
@@ -311,6 +320,7 @@ export interface PickedUpInput {
   buildingLabel: string;
   unitLabel: string;
   bagCount: number;
+  boxes?: boolean;
   /** When the stop was completed (ISO). */
   completedAt: string;
   photoJpeg?: Buffer;
@@ -325,7 +335,8 @@ export function pickedUpEmail(b: PickedUpInput): EmailContent {
   const who = firstName(b.name);
   const date = longDate(b.serviceDate);
   const at = easternTime(b.completedAt);
-  const bags = `${b.bagCount} bag${b.bagCount === 1 ? "" : "s"}`;
+  const bagText = b.bagCount ? `${b.bagCount} bag${b.bagCount === 1 ? "" : "s"}` : "";
+  const bags = b.boxes ? (bagText ? `${bagText} and your flattened boxes` : "your flattened boxes") : bagText;
   const where = [b.buildingLabel && `Building ${b.buildingLabel}`, b.unitLabel && `Unit ${b.unitLabel}`].filter(Boolean).join(", ");
   const place = `${b.propertyName}${where ? `, ${where}` : ""}`;
   const ref = b.bookingId.slice(0, 8).toUpperCase();
@@ -372,6 +383,7 @@ export interface MovedInput {
   buildingLabel: string;
   unitLabel: string;
   bagCount: number;
+  boxes?: boolean;
   placementStartMinutes?: number;
 }
 
@@ -384,7 +396,7 @@ export function pickupMovedEmail(b: MovedInput): EmailContent {
     ["New pickup night", to],
     ["Was", from],
     ["Where", `${b.propertyName}${where ? `, ${where}` : ""}`],
-    ["Bags", `${b.bagCount} bag${b.bagCount === 1 ? "" : "s"}`],
+    ["Picking up", loadText(b.bagCount, b.boxes)],
     ["Bags out", bagsOutRange(b.placementStartMinutes)],
     ["Pickup window", `${clock(SCHEDULE.windowStartMinutes)} – ${clock(SCHEDULE.windowEndMinutes)}`],
   ];
@@ -426,6 +438,7 @@ export interface OwnerNewBookingInput {
   buildingLabel: string;
   unitLabel: string;
   bagCount: number;
+  boxes?: boolean;
   totalCents: number;
   customerName: string;
   customerPhone?: string;
@@ -436,7 +449,7 @@ export interface OwnerNewBookingInput {
 export function ownerBookingLine(b: OwnerNewBookingInput): string {
   const d = new Date(`${b.serviceDate}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
   const where = [b.propertyName, b.buildingLabel && `Bldg ${b.buildingLabel}`, b.unitLabel && `Unit ${b.unitLabel}`].filter(Boolean).join(", ");
-  return `${where}, ${b.bagCount} bag${b.bagCount === 1 ? "" : "s"}, ${d}, ${money(b.totalCents)}`;
+  return `${where}, ${loadText(b.bagCount, b.boxes).replace("up to 10 flattened boxes", "boxes")}, ${d}, ${money(b.totalCents)}`;
 }
 
 export function ownerNewBookingEmail(b: OwnerNewBookingInput): EmailContent {
@@ -444,7 +457,7 @@ export function ownerNewBookingEmail(b: OwnerNewBookingInput): EmailContent {
   const rows: [string, string][] = [
     ["Night", date],
     ["Where", [b.propertyName, b.buildingLabel && `Building ${b.buildingLabel}`, b.unitLabel && `Unit ${b.unitLabel}`].filter(Boolean).join(", ")],
-    ["Bags", String(b.bagCount)],
+    ["Picking up", loadText(b.bagCount, b.boxes)],
     ["Paid", money(b.totalCents)],
     ["Customer", b.customerName],
     ...(b.customerPhone ? ([["Phone", b.customerPhone]] as [string, string][]) : []),

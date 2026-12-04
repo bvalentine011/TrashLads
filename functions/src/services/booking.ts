@@ -17,6 +17,8 @@ export interface CreateBookingPaymentRequest {
   unitLabel: string;
   serviceDate: string;
   bagCount: number;
+  /** Up to 10 flattened cardboard boxes. */
+  boxes?: boolean;
   instructions?: string;
   contact: { name: string; phone: string; email?: string };
   /** Version of the service terms the resident ticked at checkout. */
@@ -31,6 +33,13 @@ export interface CreateBookingPaymentResult {
   clientSecret: string;
   price: PriceBreakdown;
   holdExpiresAt: string;
+}
+
+/** "2 bags", "1 bag + boxes", "boxes only" */
+export function loadLabel(bagCount: number, boxes?: boolean): string {
+  const bags = bagCount ? `${bagCount} bag${bagCount === 1 ? "" : "s"}` : "";
+  if (!boxes) return bags;
+  return bags ? `${bags} + up to 10 flattened boxes` : "up to 10 flattened boxes";
 }
 
 export const DATE_MESSAGES: Record<ServiceDateProblem, string> = {
@@ -71,7 +80,8 @@ export function validateRequest(req: unknown, now: Date): CreateBookingPaymentRe
   if (!unitLabel || !UNIT_RE.test(unitLabel)) throw bad("Use letters, numbers or a dash for your unit (e.g. 204 or 12-B).");
   const problem = serviceDateProblem(r.serviceDate, now);
   if (problem) throw bad(DATE_MESSAGES[problem], `date-${problem}`);
-  priceFor(r.bagCount as number); // throws on anything but 1, 2 or 3
+  if (r.boxes !== undefined && typeof r.boxes !== "boolean") throw new AppError("invalid-argument", "Say whether you're adding boxes.");
+  priceFor(r.bagCount as number, undefined, r.boxes === true); // throws unless 1-3 bags, or 0-3 bags with boxes
   const instructions = str(r.instructions ?? "", 280);
   if (instructions === null) throw bad("Keep pickup instructions under 280 characters.");
 
@@ -101,6 +111,7 @@ export function validateRequest(req: unknown, now: Date): CreateBookingPaymentRe
     unitLabel: unitLabel.toUpperCase(),
     serviceDate: r.serviceDate as string,
     bagCount: r.bagCount as number,
+    boxes: r.boxes === true,
     instructions: instructions || undefined,
     contact: { name, phone, email: email || undefined },
     acceptedServiceTermsVersion: r.acceptedServiceTermsVersion as string,
@@ -148,7 +159,7 @@ export async function createBookingPayment(ctx: Ctx, caller: Caller, raw: unknow
   // A discount code is checked here, on the server; the customer pays the discounted total.
   const rawCode = (raw as { discountCode?: unknown } | null)?.discountCode;
   const discount = rawCode ? await checkDiscount(ctx, caller, rawCode, bookingId) : null;
-  const price = priceFor(req.bagCount, discount ? { code: discount.code, percentOff: discount.percentOff, amountOffCents: discount.amountOffCents } : undefined);
+  const price = priceFor(req.bagCount, discount ? { code: discount.code, percentOff: discount.percentOff, amountOffCents: discount.amountOffCents } : undefined, req.boxes);
 
   const nowIso = now.toISOString();
   const holdExpiresAt = new Date(now.getTime() + PAYMENTS.holdMinutes * 60_000).toISOString();
@@ -161,6 +172,7 @@ export async function createBookingPayment(ctx: Ctx, caller: Caller, raw: unknow
     locationUnverified: !isKnownLocation(property, req.buildingLabel, req.unitLabel),
     serviceDate: req.serviceDate,
     bagCount: req.bagCount,
+    ...(req.boxes ? { boxes: true } : {}),
     instructions: req.instructions,
     contact: req.contact,
     price,
@@ -193,8 +205,8 @@ export async function createBookingPayment(ctx: Ctx, caller: Caller, raw: unknow
         currency: price.currency,
         customerId,
         saveForFutureOnSession: !!booking.saveCardConsent,
-        description: `Trash Lad pickup ${req.serviceDate}, ${req.bagCount} bag${req.bagCount > 1 ? "s" : ""}`,
-        metadata: { bookingId, uid: caller.uid, serviceDate: req.serviceDate, bagCount: String(req.bagCount) },
+        description: `Trash Lad pickup ${req.serviceDate}, ${loadLabel(req.bagCount, req.boxes)}`,
+        metadata: { bookingId, uid: caller.uid, serviceDate: req.serviceDate, bagCount: String(req.bagCount), boxes: req.boxes ? "yes" : "no" },
       },
       `pi-${bookingId}`,
     );

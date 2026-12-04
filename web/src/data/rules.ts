@@ -3,7 +3,14 @@
  * The server re-checks every one of these, so a mismatch can only cause a
  * clear error at checkout, never a wrong charge. Keep them in step anyway.
  */
-export const PRICING = { baseFeeCents: 800, perBagCents: 300, bagCounts: [1, 2, 3] as const };
+export const PRICING = {
+  baseFeeCents: 800,
+  perBagCents: 300,
+  bagCounts: [1, 2, 3] as const,
+  /** Up to 10 flattened cardboard boxes: $8 on their own (the pickup fee), +$3 added to bags. */
+  boxAddOnCents: 300,
+  maxBoxes: 10,
+};
 export const CAPACITY = { maxStopsPerNight: 300, maxBagsPerNight: 900 };
 export const SCHEDULE = {
   windowStartMinutes: 18 * 60,
@@ -17,15 +24,24 @@ export const SCHEDULE = {
 };
 /** The Trash Lads Terms and Conditions. Keep in step with TERMS in functions/src/config.ts. */
 export const TERMS = {
-  registrationTermsVersion: "1.1",
-  documentVersion: "1.1",
-  effectiveDate: "December 2, 2026",
+  registrationTermsVersion: "1.2",
+  documentVersion: "1.2",
+  effectiveDate: "December 3, 2026",
   /** Exact checkbox wording; the server stores the same text with each acceptance. */
   registrationStatement: "I have read and agree to the Trash Lads Terms and Conditions.",
   checkoutStatement: "I agree to the applicable Trash Lads service terms, cancellation policy, and refund policy.",
 };
 
-export const totalFor = (bags: number) => PRICING.baseFeeCents + PRICING.perBagCents * bags;
+export const boxCentsFor = (bags: number, boxes?: boolean) => (boxes && bags > 0 ? PRICING.boxAddOnCents : 0);
+export const totalFor = (bags: number, boxes?: boolean) => PRICING.baseFeeCents + PRICING.perBagCents * bags + boxCentsFor(bags, boxes);
+
+/** "2 bags", "1 bag + boxes", "Boxes only" */
+export function loadLabel(bags: number, boxes?: boolean, long = false): string {
+  const b = bags ? `${bags} bag${bags === 1 ? "" : "s"}` : "";
+  if (!boxes) return b;
+  const box = long ? "up to 10 flattened boxes" : "boxes";
+  return b ? `${b} + ${box}` : long ? "Up to 10 flattened boxes" : "Boxes only";
+}
 
 export const money = (cents: number) =>
   (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: cents % 100 ? 2 : 0 });

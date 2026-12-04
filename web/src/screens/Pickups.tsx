@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { PickupPhoto } from "../components/PickupPhoto";
-import { Bags, Dialog, shortRef, StatusBadge } from "../components/ui";
+import { Dialog, Load, shortRef, StatusBadge } from "../components/ui";
 import { useData, useLive } from "../data/DataContext";
 import { bookableDates, canCancel, clock, easternNow, formatDate, money, SCHEDULE, weekday } from "../data/rules";
 import type { Booking, RefundRequest } from "../data/types";
@@ -73,7 +73,7 @@ export function Pickups() {
                 <p className="muted small">Unit {b.unitLabel}{b.buildingLabel ? `, ${b.buildingLabel}` : ""}</p>
                 <div className="meta">
                   <span className="ref-sm">{shortRef(b.id)}</span>
-                  <Bags count={b.bagCount} small />
+                  <Load bags={b.bagCount} boxes={b.boxes} small />
                   <b>{money(b.price.totalCents)}</b>
                   {b.amountRefundedCents > 0 && <span className="muted">{money(b.amountRefundedCents)} refunded</span>}
                 </div>

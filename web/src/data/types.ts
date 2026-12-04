@@ -43,6 +43,8 @@ export interface Booking {
   locationUnverified: boolean;
   serviceDate: string;
   bagCount: number;
+  /** Up to 10 flattened cardboard boxes. */
+  boxes?: boolean;
   instructions?: string;
   contact: { name: string; phone: string; email?: string };
   price: Price;
@@ -117,7 +119,10 @@ export interface BookingDraft {
   buildingLabel?: string;
   unitLabel: string;
   serviceDate: string;
-  bagCount: 1 | 2 | 3;
+  /** 0 only with boxes. */
+  bagCount: 0 | 1 | 2 | 3;
+  /** Up to 10 flattened cardboard boxes. */
+  boxes?: boolean;
   instructions?: string;
   contact: { name: string; phone: string; email?: string };
   acceptedPlacementPolicy: boolean;

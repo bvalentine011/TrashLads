@@ -73,6 +73,7 @@ export async function sendConfirmationIfNewlyConfirmed(
       baseFeeCents: after.price.baseFeeCents, perBagCents: after.price.perBagCents, bagCount: after.price.bagCount,
       taxCents: after.price.taxCents, totalCents: after.price.totalCents,
       discountCode: after.price.discountCode, discountCents: after.price.discountCents,
+      boxes: after.price.boxes, boxCents: after.price.boxCents,
     },
     paidAt: after.paidAt,
     paidWith: after.paidWith,
@@ -90,6 +91,7 @@ export async function sendConfirmationIfNewlyConfirmed(
     buildingLabel: after.buildingLabel,
     unitLabel: after.unitLabel,
     bagCount: after.bagCount,
+    boxes: after.boxes,
     instructions: after.instructions,
     totalCents: after.price.totalCents,
     placementStartMinutes: property?.placementStartMinutes,
@@ -114,6 +116,7 @@ export async function sendPickedUpIfNewlyCompleted(
     buildingLabel: after.buildingLabel,
     unitLabel: after.unitLabel,
     bagCount: after.bagCount,
+    boxes: after.boxes,
     completedAt: after.completedAt ?? after.updatedAt,
     photoJpeg: photo ?? undefined,
   });
@@ -138,6 +141,7 @@ export async function sendPickupMovedIfMoved(
     buildingLabel: after.buildingLabel,
     unitLabel: after.unitLabel,
     bagCount: after.bagCount,
+    boxes: after.boxes,
     placementStartMinutes: property?.placementStartMinutes,
   });
   return deliver(deps, `moved:${after.id}:${after.reschedules?.length ?? 0}`, "pickup_moved", user?.email, content);

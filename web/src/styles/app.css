@@ -373,3 +373,26 @@ dialog::backdrop { background: rgb(16 42 38 / .55); }
 .discount-form { margin: 0 0 1.1rem; padding-bottom: 1.1rem; border-bottom: 1px solid var(--line); }
 .discount-applied { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin: 0 0 1.1rem; padding: .65rem .85rem; border-radius: 10px; background: rgb(62 107 79 / .12); color: var(--forest); font-weight: 700; font-size: .95rem; }
 .disc-code { font-family: inherit; letter-spacing: .05em; text-transform: uppercase; }
+
+/* What's being picked up: bags and/or flattened boxes */
+.loadicons { display: inline-flex; align-items: flex-end; height: 30px; }
+.loadicons .ic-bag { width: 26px; height: 30px; margin-left: -3px; }
+.loadicons .ic-bag:first-child { margin-left: 0; }
+.loadicons .ic-box { width: 34px; height: 26px; }
+.loadicons .ic-plus { font-weight: 900; font-size: 1rem; line-height: 1; margin: 0 .15rem .35rem; opacity: .8; }
+.loadicons.sm { height: 22px; }
+.loadicons.sm .ic-bag { width: 18px; height: 22px; margin-left: -2px; }
+.loadicons.sm .ic-bag:first-child { margin-left: 0; }
+.loadicons.sm .ic-box { width: 25px; height: 19px; }
+.loadicons.sm .ic-plus { font-size: .8rem; margin-bottom: .25rem; }
+.load-group-label { grid-column: 1 / -1; font-weight: 800; color: var(--forest); font-size: .95rem; margin: .25rem 0 -.1rem; }
+.load-group-label span { font-weight: 600; color: var(--moss); }
+.loads { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; }
+.loads .boxrow { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; }
+@media (max-width: 520px) { .loads .boxrow { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.bagopt .loadicons { min-height: 30px; }
+/* Cardboard reads as cardboard: kraft brown, darker corrugation, light twine */
+.loadicons .ic-box { color: #B9824A; --box-line: #6B4423; --box-twine: #F6F8F4; }
+.bagopt[aria-checked="true"] .loadicons .ic-box { color: #E3B07A; --box-line: #102A26; --box-twine: #102A26; }
+.loadicons .ic-box:only-child { width: 42px; height: 32px; }
+.loadicons.sm .ic-box:only-child { width: 30px; height: 23px; }

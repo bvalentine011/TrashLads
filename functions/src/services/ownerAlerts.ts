@@ -22,6 +22,7 @@ export async function alertOwnerNewBooking(deps: OwnerAlertDeps, before: Pick<Bo
     buildingLabel: after.buildingLabel,
     unitLabel: after.unitLabel,
     bagCount: after.bagCount,
+    boxes: after.boxes,
     totalCents: after.price.totalCents,
     customerName: after.contact?.name || "A customer",
     customerPhone: after.contact?.phone || undefined,

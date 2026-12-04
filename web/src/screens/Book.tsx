@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Bags, Timeline } from "../components/ui";
+import { Load, Timeline } from "../components/ui";
 import { useData } from "../data/DataContext";
 import { useDraft } from "../data/draft";
-import { bookableDates, CAPACITY, clock, formatDate, money, PRICING, SCHEDULE, totalFor, weekday } from "../data/rules";
+import { bookableDates, loadLabel, CAPACITY, clock, formatDate, money, PRICING, SCHEDULE, totalFor, weekday } from "../data/rules";
 import type { Property } from "../data/types";
 
 const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri"];
@@ -21,7 +21,8 @@ export function Book() {
     buildingLabel: draft?.buildingLabel ?? d0?.buildingLabel ?? "",
     unitLabel: draft?.unitLabel ?? d0?.unitLabel ?? "",
     serviceDate: draft?.serviceDate ?? "",
-    bagCount: (draft?.bagCount ?? 1) as 1 | 2 | 3,
+    bagCount: (draft?.bagCount ?? 1) as 0 | 1 | 2 | 3,
+    boxes: draft?.boxes ?? false,
     instructions: draft?.instructions ?? d0?.instructions ?? "",
     name: draft?.contact.name ?? user?.name ?? "",
     phone: draft?.contact.phone ?? user?.phone ?? "",
@@ -84,6 +85,7 @@ export function Book() {
       unitLabel: f.unitLabel.trim().toUpperCase(),
       serviceDate: f.serviceDate,
       bagCount: f.bagCount,
+      boxes: f.boxes,
       instructions: f.instructions.trim() || undefined,
       contact: { name: f.name.trim(), phone: f.phone, email: f.email.trim() || undefined },
       acceptedPlacementPolicy: true,
@@ -134,18 +136,23 @@ export function Book() {
           </section>
 
           <section className="fsec" aria-labelledby="bags-h">
-            <h2 id="bags-h">How many bags?</h2>
+            <h2 id="bags-h">What are we picking up?</h2>
             <div className="body">
-              <div className="bags" role="radiogroup" aria-label="Number of bags">
-                {PRICING.bagCounts.map((n) => (
-                  <button type="button" key={n} role="radio" aria-checked={f.bagCount === n} className="bagopt" onClick={() => set("bagCount", n)}>
-                    <Bags count={n} />
-                    <span className="n">{n} bag{n > 1 ? "s" : ""}</span>
-                    <span className="p">{money(totalFor(n))}</span>
-                  </button>
+              <div className="loads" role="radiogroup" aria-labelledby="bags-h">
+                <p className="load-group-label" aria-hidden>Trash bags</p>
+                {LOADS.filter((l) => !l.boxes).map((l) => (
+                  <LoadOption key={`${l.bags}`} bags={l.bags} boxes={false} checked={f.bagCount === l.bags && !f.boxes}
+                    onPick={() => setF((x) => ({ ...x, bagCount: l.bags, boxes: false }))} />
                 ))}
+                <p className="load-group-label" aria-hidden>Flattened cardboard boxes <span>(up to {PRICING.maxBoxes})</span></p>
+                <div className="boxrow">
+                  {LOADS.filter((l) => l.boxes).map((l) => (
+                    <LoadOption key={`${l.bags}b`} bags={l.bags} boxes checked={f.bagCount === l.bags && f.boxes}
+                      onPick={() => setF((x) => ({ ...x, bagCount: l.bags, boxes: true }))} />
+                  ))}
+                </div>
               </div>
-              <p className="muted small">Standard kitchen bags, tied, up to about 30 lb each.</p>
+              <p className="muted small">Standard kitchen bags, tied, up to about 30 lb each. Boxes must be flattened and stacked, up to {PRICING.maxBoxes}: {money(PRICING.baseFeeCents)} on their own, or {money(PRICING.boxAddOnCents)} more with bags.</p>
             </div>
           </section>
 
@@ -176,7 +183,7 @@ export function Book() {
             <div className="body">
               <ul className="rules">
                 <li>Tie bags closed and put them right outside your door between {clock(placementStart)} and {clock(SCHEDULE.windowStartMinutes)}.</li>
-                <li>No loose trash, boxes, furniture, liquids, hazardous waste or bags over about 30 lb.</li>
+                <li>No loose trash, unflattened boxes, furniture, liquids, hazardous waste or bags over about 30 lb. Flatten and stack boxes, up to 10.</li>
                 <li>Leave bags where the crew can reach them without entering your unit.</li>
                 <li>Follow your community's own trash rules. Unsafe items are left behind.</li>
               </ul>
@@ -222,13 +229,30 @@ export function Book() {
             <div className="sum-row"><span>Night</span><b>{f.serviceDate ? formatDate(f.serviceDate, "day") : "Not chosen"}</b></div>
             <div className="sum-row"><span>Community</span><b>{property?.name ?? "Not chosen"}</b></div>
             <div className="sum-row"><span>Pickup fee</span><span>{money(PRICING.baseFeeCents)}</span></div>
-            <div className="sum-row"><span>{f.bagCount} bag{f.bagCount > 1 ? "s" : ""} × {money(PRICING.perBagCents)}</span><span>{money(PRICING.perBagCents * f.bagCount)}</span></div>
-            <div className="sum-row sum-total"><span>Total</span><span>{money(totalFor(f.bagCount))}</span></div>
+            {f.bagCount > 0 && <div className="sum-row"><span>{f.bagCount} bag{f.bagCount > 1 ? "s" : ""} × {money(PRICING.perBagCents)}</span><span>{money(PRICING.perBagCents * f.bagCount)}</span></div>}
+            {f.boxes && <div className="sum-row"><span>Flattened boxes (up to {PRICING.maxBoxes})</span><span>{f.bagCount > 0 ? money(PRICING.boxAddOnCents) : "Included"}</span></div>}
+            <div className="sum-row sum-total"><span>Total</span><span>{money(totalFor(f.bagCount, f.boxes))}</span></div>
           </div>
           <button className="btn btn-primary btn-lg" style={{ width: "100%", marginTop: "1rem" }}>Review and pay</button>
           <p className="muted small" style={{ marginTop: ".6rem" }}>You won't be charged until you pay on the next screen.</p>
         </aside>
       </form>
     </>
+  );
+}
+
+/** The 7 choices: 1-3 bags, or flattened boxes alone or with 1-3 bags. */
+const LOADS: { bags: 0 | 1 | 2 | 3; boxes: boolean }[] = [
+  { bags: 1, boxes: false }, { bags: 2, boxes: false }, { bags: 3, boxes: false },
+  { bags: 0, boxes: true }, { bags: 1, boxes: true }, { bags: 2, boxes: true }, { bags: 3, boxes: true },
+];
+
+function LoadOption({ bags, boxes, checked, onPick }: { bags: number; boxes: boolean; checked: boolean; onPick: () => void }) {
+  return (
+    <button type="button" role="radio" aria-checked={checked} className="bagopt" onClick={onPick}>
+      <Load bags={bags} boxes={boxes} small={boxes && bags > 1} />
+      <span className="n">{loadLabel(bags, boxes)}</span>
+      <span className="p">{money(totalFor(bags, boxes))}</span>
+    </button>
   );
 }

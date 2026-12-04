@@ -61,6 +61,7 @@ export function Confirmation() {
         buildingLabel={booking.buildingLabel}
         unitLabel={booking.unitLabel}
         bagCount={booking.bagCount}
+        boxes={booking.boxes}
         instructions={booking.instructions}
       />
 

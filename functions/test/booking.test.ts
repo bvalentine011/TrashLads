@@ -62,10 +62,10 @@ describe("createBookingPayment: server-side checks", () => {
   it("asks customers who accepted an older version to accept the current one", async () => {
     const { ctx, store } = setup();
     const old = addUser(store, "u_old", true);
-    store.users.get("u_old")!.registrationTerms = { version: "1.0", acceptedAt: "2026-12-02T17:01:32Z" };
+    store.users.get("u_old")!.registrationTerms = { version: "1.1", acceptedAt: "2026-12-02T17:01:32Z" };
     await expect(createBookingPayment(ctx, old, bookingRequest())).rejects.toMatchObject({ reason: "registration-terms-required" });
-    await expect(acceptRegistrationTerms(ctx, old, "1.0", true)).rejects.toMatchObject({ reason: "terms-outdated" });
-    await acceptRegistrationTerms(ctx, old, "1.1", true);
+    await expect(acceptRegistrationTerms(ctx, old, "1.1", true)).rejects.toMatchObject({ reason: "terms-outdated" });
+    await acceptRegistrationTerms(ctx, old, TERMS.registrationTermsVersion, true);
     await expect(createBookingPayment(ctx, old, bookingRequest())).resolves.toBeTruthy();
   });
 

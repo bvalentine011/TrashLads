@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PickupPhoto } from "../components/PickupPhoto";
 import { compressPhoto } from "../data/photo";
-import { Bags, Dialog, Plate, shortRef, StatusBadge } from "../components/ui";
+import { Dialog, Load, Plate, shortRef, StatusBadge } from "../components/ui";
 import { useData, useLive } from "../data/DataContext";
-import { CAPACITY, clock, easternNow, formatDate, money, SCHEDULE } from "../data/rules";
+import { CAPACITY, clock, easternNow, formatDate, loadLabel, money, SCHEDULE } from "../data/rules";
 import type { Booking, BookingStatus, Property, RefundRequest } from "../data/types";
 import type { PushStatus } from "../data/push";
 import { PUSH_HELP } from "./Account";
@@ -139,7 +139,7 @@ export function Owner() {
             const all = [...buildings.values()].flatMap((f) => [...f.values()].flat()).filter((b) => b.status !== "canceled");
             return (
               <section key={pid} className="route-prop" aria-label={propName(pid)}>
-                <h2>{propName(pid)} <small>{all.length} stop{all.length === 1 ? "" : "s"}, {all.reduce((s, b) => s + b.bagCount, 0)} bags</small></h2>
+                <h2>{propName(pid)} <small>{all.length} stop{all.length === 1 ? "" : "s"}, {all.reduce((s, b) => s + b.bagCount, 0)} bags{all.some((b) => b.boxes) ? `, ${all.filter((b) => b.boxes).length} with boxes` : ""}</small></h2>
                 {[...buildings].map(([bname, floors]) => (
                   <div key={bname} className="bldg">
                     <h3>{bname}</h3>
@@ -160,7 +160,7 @@ export function Owner() {
                                     </span>
                                     <span className="meta" style={{ marginTop: ".25rem" }}>
                                       <span className="ref-sm">{shortRef(b.id)}</span>
-                                      <Bags count={b.bagCount} small />
+                                      <Load bags={b.bagCount} boxes={b.boxes} small />
                                       <span>{money(b.price.totalCents)}</span>
                                     </span>
                                     {b.instructions && <span className="stop-note" style={{ display: "block" }}>“{b.instructions}”</span>}
@@ -289,7 +289,7 @@ function StopDialog({ booking, propertyName, onClose }: { booking: Booking | nul
       <div className="row"><StatusBadge status={booking.status} /><span className="muted small">{shortRef(booking.id)}</span></div>
       <dl className="facts" style={{ marginTop: 0, paddingTop: 0, borderTop: 0 }}>
         <div><dt>Where</dt><dd>{propertyName}, {booking.buildingLabel || "no building"}{booking.locationUnverified ? " (not on the community's unit list)" : ""}</dd></div>
-        <div><dt>Bags</dt><dd>{booking.bagCount}</dd></div>
+        <div><dt>Picking up</dt><dd>{loadLabel(booking.bagCount, booking.boxes, true)}</dd></div>
         <div><dt>Resident</dt><dd>{booking.contact.name}, <a href={`tel:${booking.contact.phone}`}>{booking.contact.phone}</a></dd></div>
         {booking.instructions && <div><dt>Instructions</dt><dd>{booking.instructions}</dd></div>}
         {booking.ownerNote && <div><dt>Note</dt><dd>{booking.ownerNote}</dd></div>}

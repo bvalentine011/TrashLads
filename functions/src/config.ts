@@ -7,6 +7,9 @@ export const PRICING = {
   baseFeeCents: 800,
   perBagCents: 300,
   allowedBagCounts: [1, 2, 3] as const,
+  /** Up to 10 flattened cardboard boxes: $8 on their own (the pickup fee), or +$3 added to a trash pickup. */
+  maxBoxes: 10,
+  boxAddOnCents: 300,
   /**
    * Sales tax is not calculated yet. Set this only after deciding, with an
    * accountant, whether trash valet service is taxable where you operate.
@@ -42,13 +45,14 @@ export const TERMS = {
    * The Trash Lads Terms and Conditions, one document.
    * 1.0: interim page (Dec 2, 2026, accepted by testers). 1.1: the lawyer-approved nine sections
    * (with the owner's 5 PM and 30 lb changes) plus the account and pickup terms; effective Dec 2, 2026.
+   * 1.2: adds flattened cardboard boxes (at a glance, Sections 14 and 15); effective Dec 3, 2026.
    * After a material change: add the new version (keep the old text in web/src/screens/Terms.tsx),
    * bump these, and customers must accept again before their next booking.
    */
-  documentVersion: "1.1",
-  effectiveDate: "2026-12-02",
-  registrationTermsVersion: "1.1",
-  serviceTermsVersion: "1.1",
+  documentVersion: "1.2",
+  effectiveDate: "2026-12-03",
+  registrationTermsVersion: "1.2",
+  serviceTermsVersion: "1.2",
   savedCardConsentVersion: "2026-11-01",
   savedCardConsentText:
     "Save this card to my Trash Lad account so I can use it for future bookings. " +

@@ -23,13 +23,14 @@ const RESIDENT: SessionUser = {
 };
 const OWNER: SessionUser = { uid: "demo-owner", email: "owner@trashlads.test", name: "Trash Lads owner", isOwner: true, registrationTermsVersion: TERMS.registrationTermsVersion };
 
-function price(bags: number, d?: DiscountCode) {
+function price(bags: number, d?: DiscountCode, boxes = false) {
   const bagSubtotalCents = PRICING.perBagCents * bags;
-  const subtotal = totalFor(bags);
+  const subtotal = totalFor(bags, boxes);
   let off = 0;
   if (d) off = Math.min(d.percentOff ? Math.round((subtotal * d.percentOff) / 100) : (d.amountOffCents ?? 0), subtotal - 50);
   return {
-    currency: "usd", bagCount: bags, baseFeeCents: PRICING.baseFeeCents, perBagCents: PRICING.perBagCents, bagSubtotalCents, subtotalCents: subtotal,
+    currency: "usd", bagCount: bags, baseFeeCents: PRICING.baseFeeCents, perBagCents: PRICING.perBagCents, bagSubtotalCents,
+    ...(boxes ? { boxes: true, boxCents: bags > 0 ? PRICING.boxAddOnCents : 0 } : {}), subtotalCents: subtotal,
     ...(d && off > 0 ? { discountCode: d.code, discountCents: off } : {}),
     taxCents: 0, totalCents: subtotal - off,
   };
@@ -268,10 +269,10 @@ export function createDemoSource(): DataSource {
       return watch(() => [...support.values()].filter((r) => r.uid === session?.uid).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), cb);
     },
 
-    async previewDiscount(code, bagCount) {
+    async previewDiscount(code, bagCount, boxes) {
       await wait();
       const d = demoCheckCode(code);
-      return { code: d.code, description: d.description, price: price(bagCount, d) };
+      return { code: d.code, description: d.description, price: price(bagCount, d, !!boxes) };
     },
     async ownerListDiscounts() {
       owner();
@@ -295,7 +296,7 @@ export function createDemoSource(): DataSource {
       const known = prop?.buildings?.find((x) => x.label === draft.buildingLabel)?.units?.includes(draft.unitLabel.toUpperCase()) ?? false;
       const b: Booking = {
         id: `bk_${Math.random().toString(36).slice(2, 10)}`, uid: u.uid, propertyId: draft.propertyId, buildingLabel: draft.buildingLabel ?? "", unitLabel: draft.unitLabel.toUpperCase(),
-        locationUnverified: !known, serviceDate: draft.serviceDate, bagCount: draft.bagCount, instructions: draft.instructions, contact: draft.contact, price: price(draft.bagCount, disc),
+        locationUnverified: !known, serviceDate: draft.serviceDate, bagCount: draft.bagCount, instructions: draft.instructions, contact: draft.contact, price: price(draft.bagCount, disc, !!draft.boxes), boxes: !!draft.boxes,
         status: "confirmed", paidAt: new Date().toISOString(), amountRefundedCents: 0, refundState: "none", createdAt: new Date().toISOString(),
       };
       if (disc) disc.redemptions = (disc.redemptions ?? 0) + 1;

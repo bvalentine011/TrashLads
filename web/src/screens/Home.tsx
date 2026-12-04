@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { bookableDates, clock, money, PRICING, SCHEDULE, totalFor } from "../data/rules";
-import { Bags, Timeline } from "../components/ui";
+import { Bags, Load, Timeline } from "../components/ui";
 
 const STEPS = [
   { t: "Book by 8 PM", b: "Pick your community, unit, bags and a weeknight. Same-day booking closes at 8 PM." },
@@ -39,6 +39,13 @@ export function Home() {
               <span className="price">{money(totalFor(n))}</span>
             </div>
           ))}
+          <div>
+            <span className="row" style={{ gap: ".6rem" }}>
+              <Load bags={0} boxes />
+              <b>Flattened boxes, up to {PRICING.maxBoxes}</b>
+            </span>
+            <span className="price">{money(totalFor(0, true))}<small className="muted" style={{ display: "block", fontSize: ".8rem", fontWeight: 600 }}>or +{money(PRICING.boxAddOnCents)} with bags</small></span>
+          </div>
         </div>
         <p className="muted small" style={{ marginTop: ".75rem" }}>
           {money(PRICING.baseFeeCents)} per pickup plus {money(PRICING.perBagCents)} a bag, up to 3 bags. Cancel before 5 PM on the night for a full refund.

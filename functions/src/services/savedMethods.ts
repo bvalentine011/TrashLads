@@ -16,7 +16,7 @@ export async function preparePaymentElement(ctx: Ctx, caller: Caller) {
   const customerSessionClientSecret = await ctx.gateway.createCustomerSession(customerId);
   return {
     customerSessionClientSecret,
-    prices: [1, 2, 3].map((n) => priceFor(n)),
+    prices: [...[1, 2, 3].map((n) => priceFor(n)), ...[0, 1, 2, 3].map((n) => priceFor(n, undefined, true))],
     serviceTermsVersion: TERMS.serviceTermsVersion,
     savedCardConsent: { version: TERMS.savedCardConsentVersion, text: TERMS.savedCardConsentText },
   };

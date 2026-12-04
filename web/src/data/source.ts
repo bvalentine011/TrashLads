@@ -52,7 +52,7 @@ export interface DataSource {
   /** Demo mode only: books and "pays" without Stripe. */
   demoCheckout?(draft: BookingDraft, opts: { saveCard: boolean; discountCode?: string }): Promise<string>;
   /** Checks a code for the signed-in customer and returns the discounted price. */
-  previewDiscount(code: string, bagCount: number): Promise<import("../payments/api").DiscountPreview>;
+  previewDiscount(code: string, bagCount: number, boxes?: boolean): Promise<import("../payments/api").DiscountPreview>;
   /** Owner: all discount codes. */
   ownerListDiscounts(): Promise<DiscountCode[]>;
   /** Owner: create or update a code. */
