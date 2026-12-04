@@ -94,6 +94,24 @@ service cloud.firestore {
     match /webhookEvents/{eventId} { allow read, write: if false; }
     match /emailLog/{key} { allow read, write: if false; }
 
+    // Discount codes: the owner manages them; customers check a code through the server only,
+    // so they can't list or guess codes.
+    match /discountCodes/{code} {
+      allow read: if isOwner();
+      allow create, update: if isOwner() && validDiscount(code, request.resource.data);
+      allow delete: if false;
+    }
+    function validDiscount(code, d) {
+      return code.matches('^[A-Z0-9-]{3,20}$') && d.code == code
+        && d.active is bool && d.newCustomersOnly is bool
+        && (('percentOff' in d && d.percentOff is int && d.percentOff >= 1 && d.percentOff <= 90 && !('amountOffCents' in d))
+            || ('amountOffCents' in d && d.amountOffCents is int && d.amountOffCents >= 50 && d.amountOffCents <= 5000 && !('percentOff' in d)))
+        && (!('maxRedemptions' in d) || (d.maxRedemptions is int && d.maxRedemptions >= 1))
+        && (!('redemptions' in d) || d.redemptions is int)
+        && (!('expiresOn' in d) || (d.expiresOn is string && d.expiresOn.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+        && (!('description' in d) || (d.description is string && d.description.size() <= 80));
+    }
+
     // Permanent history of terms acceptances. Written only by the server; never edited or deleted.
     match /termsAcceptances/{id} {
       allow read: if isOwner() || (signedIn() && resource.data.uid == request.auth.uid);

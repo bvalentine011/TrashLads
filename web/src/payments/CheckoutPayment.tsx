@@ -1,6 +1,6 @@
 import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { api, errorMessage, errorReason, money, type BookingDraft, type CheckoutSetup } from "./api";
+import { api, errorMessage, errorReason, money, type BookingDraft, type CheckoutSetup, type DiscountPreview } from "./api";
 import { ALLOWED_TYPES, appearance, getStripe, isTestMode } from "./stripe";
 import { useBookingStatus } from "./useBookingStatus";
 import { RegistrationTermsPrompt } from "./RegistrationTerms";
@@ -12,6 +12,8 @@ interface Props {
   onConfirmed: (bookingId: string) => void;
   /** Sends the resident back to the Book screen, e.g. when the night filled up. */
   onBackToBooking: (message: string) => void;
+  /** A discount code the server already checked; its price replaces the standard one. */
+  discount?: DiscountPreview;
 }
 
 /**
@@ -39,7 +41,7 @@ export function CheckoutPayment(props: Props) {
   };
   useEffect(load, []);
 
-  const price = setup?.prices.find((p) => p.bagCount === props.draft.bagCount);
+  const price = props.discount?.price ?? setup?.prices.find((p) => p.bagCount === props.draft.bagCount);
   const options = useMemo(
     () =>
       price && setup
@@ -69,7 +71,7 @@ export function CheckoutPayment(props: Props) {
 }
 
 function PaymentForm({
-  draft, serviceTermsHref, onConfirmed, onBackToBooking, setup, totalCents, saveCard, setSaveCard,
+  draft, serviceTermsHref, onConfirmed, onBackToBooking, setup, totalCents, saveCard, setSaveCard, discount,
 }: Props & { setup: CheckoutSetup; totalCents: number; saveCard: boolean; setSaveCard: (v: boolean) => void }) {
   const stripe = useStripe();
   const elements = useElements();
@@ -135,6 +137,7 @@ function PaymentForm({
         clientRequestId,
         acceptedServiceTermsVersion: setup.serviceTermsVersion,
         saveCardConsentVersion: saveCard ? setup.savedCardConsent.version : undefined,
+        discountCode: discount?.code,
       });
     } catch (err) {
       setBusy(false);

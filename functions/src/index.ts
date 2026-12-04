@@ -27,6 +27,7 @@ import { createSaveCardSetup, listSavedCards, preparePaymentElement, removeSaved
 import { acceptRegistrationTerms } from "./services/terms";
 import { handleWebhookEvent } from "./services/webhook";
 import { rescheduleMyBooking } from "./services/reschedule";
+import { previewDiscount } from "./services/discounts";
 import { deleteMyAccount as deleteAccount } from "./services/account";
 import { ownerSetBookingStatus, ownerStartRoute, purgeExpiredPhotos } from "./services/ownerRoute";
 
@@ -102,6 +103,7 @@ export const deleteMyAccount = callable((ctx, caller, data) => deleteAccount(ctx
 export const getCheckoutSetup = callable((ctx, caller) => preparePaymentElement(ctx, caller));
 export const startBookingPayment = callable((ctx, caller, data) => createBookingPayment(ctx, caller, data));
 export const cancelMyBooking = callable((ctx, caller, data) => cancelBooking(ctx, caller, data.bookingId));
+export const previewDiscountCode = callable((ctx, caller, data) => previewDiscount(ctx, caller, data));
 export const rescheduleMyPickup = callable((ctx, caller, data) => rescheduleMyBooking(ctx, caller, data));
 export const requestRefund = callable((ctx, caller, data) => requestRefundException(ctx, caller, data));
 export const ownerReviewRefund = callable((ctx, caller, data) => reviewRefundRequest(ctx, caller, data));

@@ -116,6 +116,7 @@ async function onPaymentSucceeded(ctx: Ctx, paymentIntentId: string): Promise<vo
   if (confirmed) {
     await ctx.store.audit({ at: nowIso, actor: "stripe", action: "booking-confirmed", bookingId: booking.id, detail: { paymentIntentId: pi.id, amount: pi.amountReceived } });
     if (confirmed.saveCardConsent && pi.paymentMethodId) await ctx.gateway.allowRedisplay(pi.paymentMethodId);
+    if (confirmed.price.discountCode) await ctx.store.countDiscountRedemption(confirmed.price.discountCode);
     return;
   }
 

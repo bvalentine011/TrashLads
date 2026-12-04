@@ -1,5 +1,6 @@
 import type {
   CustomerSummary,
+  DiscountCode,
   Booking, BookingDraft, BookingStatus, NightTotals, Property, RefundRequest, SessionUser, SupportCategory, SupportRequest, SupportStatus, Unsubscribe,
 } from "./types";
 
@@ -49,7 +50,13 @@ export interface DataSource {
   watchMySupport(cb: (r: SupportRequest[]) => void): Unsubscribe;
 
   /** Demo mode only: books and "pays" without Stripe. */
-  demoCheckout?(draft: BookingDraft, opts: { saveCard: boolean }): Promise<string>;
+  demoCheckout?(draft: BookingDraft, opts: { saveCard: boolean; discountCode?: string }): Promise<string>;
+  /** Checks a code for the signed-in customer and returns the discounted price. */
+  previewDiscount(code: string, bagCount: number): Promise<import("../payments/api").DiscountPreview>;
+  /** Owner: all discount codes. */
+  ownerListDiscounts(): Promise<DiscountCode[]>;
+  /** Owner: create or update a code. */
+  ownerSaveDiscount(d: DiscountCode): Promise<void>;
 
   // Owner
   watchNight(date: string, cb: (b: Booking[]) => void): Unsubscribe;

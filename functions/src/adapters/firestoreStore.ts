@@ -2,7 +2,7 @@ import type { Firestore, Transaction } from "firebase-admin/firestore";
 import { FieldValue } from "firebase-admin/firestore";
 import { AppError } from "../domain/errors";
 import type { PickupPhoto, Store, TermsAcceptance } from "../domain/ports";
-import { ACTIVE_STATUSES, type AuditEntry, type Booking, type BookingStatus, type Property, type RefundRequest, type UserRecord } from "../domain/types";
+import { ACTIVE_STATUSES, type AuditEntry, type Booking, type DiscountCode, type BookingStatus, type Property, type RefundRequest, type UserRecord } from "../domain/types";
 
 /**
  * Collections
@@ -118,6 +118,15 @@ export class FirestoreStore implements Store {
   private release(tx: Transaction, b: Booking, unitSnapBookingId: string | undefined, nightStops: number, nightBags: number): void {
     tx.set(this.nights().doc(b.serviceDate), { stops: Math.max(0, nightStops - 1), bags: Math.max(0, nightBags - b.bagCount) }, { merge: true });
     if (unitSnapBookingId === b.id) tx.delete(this.unitNights().doc(unitKey(b)));
+  }
+
+  async getDiscountCode(code: string): Promise<DiscountCode | null> {
+    const s = await this.db.collection("discountCodes").doc(code).get();
+    return s.exists ? ({ ...(s.data() as DiscountCode), code }) : null;
+  }
+
+  async countDiscountRedemption(code: string): Promise<void> {
+    await this.db.collection("discountCodes").doc(code).update({ redemptions: FieldValue.increment(1) });
   }
 
   async listBookingsForUser(uid: string): Promise<Booking[]> {

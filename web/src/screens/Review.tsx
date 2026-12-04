@@ -6,6 +6,7 @@ import { useDraft } from "../data/draft";
 import { money, PRICING, totalFor } from "../data/rules";
 import type { BookingDraft, Property } from "../data/types";
 import { CheckoutPayment } from "../payments/CheckoutPayment";
+import type { DiscountPreview } from "../payments/api";
 
 export function Review() {
   const { data } = useData();
@@ -13,6 +14,7 @@ export function Review() {
   const nav = useNavigate();
   const [property, setProperty] = useState<Property>();
   const [doneId, setDoneId] = useState<string | null>(null);
+  const [discount, setDiscount] = useState<DiscountPreview | null>(null);
   useEffect(() => {
     if (draft) data.listProperties().then((ps) => setProperty(ps.find((p) => p.id === draft.propertyId)));
   }, [data, draft]);
@@ -26,7 +28,8 @@ export function Review() {
     setDraft(null);
   };
   const back = (message: string) => nav("/book", { state: { message } });
-  const total = totalFor(draft.bagCount);
+  const applied = discount && discount.price.bagCount === draft.bagCount ? discount : null;
+  const total = applied ? applied.price.totalCents : totalFor(draft.bagCount);
 
   return (
     <>
@@ -54,14 +57,18 @@ export function Review() {
           <section className="order" aria-label="Order summary">
             <div className="sum-row"><span>Pickup fee</span><span>{money(PRICING.baseFeeCents)}</span></div>
             <div className="sum-row"><span>{draft.bagCount} bag{draft.bagCount > 1 ? "s" : ""} × {money(PRICING.perBagCents)}</span><span>{money(PRICING.perBagCents * draft.bagCount)}</span></div>
+            {applied && (
+              <div className="sum-row sum-discount"><span>Discount ({applied.code})</span><span>-{money(applied.price.discountCents ?? 0)}</span></div>
+            )}
             <div className="sum-row sum-total"><span>Total</span><span>{money(total)}</span></div>
+            <DiscountBox bagCount={draft.bagCount} applied={applied} onApply={setDiscount} />
           </section>
           <section className="card pad" aria-labelledby="pay-h">
             <h2 id="pay-h" className="sec-title" style={{ marginBottom: "1rem" }}>Payment</h2>
             {data.mode === "demo" ? (
-              <DemoCheckout draft={draft} total={total} onConfirmed={done} onBack={back} />
+              <DemoCheckout draft={draft} total={total} discountCode={applied?.code} onConfirmed={done} onBack={back} />
             ) : (
-              <CheckoutPayment draft={draft} serviceTermsHref="/terms#service" onConfirmed={done} onBackToBooking={back} />
+              <CheckoutPayment key={applied?.code ?? "none"} draft={draft} discount={applied ?? undefined} serviceTermsHref="/terms#service" onConfirmed={done} onBackToBooking={back} />
             )}
           </section>
         </div>
@@ -71,7 +78,7 @@ export function Review() {
 }
 
 /** Demo mode stand-in for the Stripe Payment Element. Same consent boxes, no real payment. */
-function DemoCheckout({ draft, total, onConfirmed, onBack }: { draft: BookingDraft; total: number; onConfirmed: (id: string) => void; onBack: (m: string) => void }) {
+function DemoCheckout({ draft, total, discountCode, onConfirmed, onBack }: { draft: BookingDraft; total: number; discountCode?: string; onConfirmed: (id: string) => void; onBack: (m: string) => void }) {
   const { data } = useData();
   const [saveCard, setSaveCard] = useState(false);
   const [terms, setTerms] = useState(false);
@@ -84,7 +91,7 @@ function DemoCheckout({ draft, total, onConfirmed, onBack }: { draft: BookingDra
     setBusy(true);
     setError(null);
     try {
-      onConfirmed(await data.demoCheckout!(draft, { saveCard }));
+      onConfirmed(await data.demoCheckout!(draft, { saveCard, discountCode }));
     } catch (err) {
       const msg = (err as Error).message;
       if (/full|already have a pickup|already has a pickup/.test(msg)) onBack(msg);
@@ -117,6 +124,51 @@ function DemoCheckout({ draft, total, onConfirmed, onBack }: { draft: BookingDra
       </label>
       {error && <p className="tl-pay-error" role="alert">{error}</p>}
       <button className="tl-pay-button" disabled={busy || !terms}>{busy ? "Processing…" : `Pay ${money(total)} and book`}</button>
+    </form>
+  );
+}
+
+/** "Have a code?" The server checks it and returns the discounted price before anyone pays. */
+function DiscountBox({ bagCount, applied, onApply }: { bagCount: number; applied: DiscountPreview | null; onApply: (d: DiscountPreview | null) => void }) {
+  const { data } = useData();
+  const [open, setOpen] = useState(false);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function apply(e: FormEvent) {
+    e.preventDefault();
+    if (!code.trim()) return setError("Enter a code.");
+    setBusy(true);
+    setError(null);
+    try {
+      onApply(await data.previewDiscount(code.trim(), bagCount));
+      setCode("");
+      setOpen(false);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (applied) {
+    return (
+      <p className="discount-applied">
+        <span>{applied.description ?? `${applied.code} applied`}</span>
+        <button type="button" className="btn-ghost small" onClick={() => onApply(null)}>Remove</button>
+      </p>
+    );
+  }
+  if (!open) {
+    return <button type="button" className="btn-ghost small discount-open" onClick={() => setOpen(true)}>Have a discount code?</button>;
+  }
+  return (
+    <form className="discount-form" onSubmit={apply} noValidate>
+      <label htmlFor="disc" className="sr-only">Discount code</label>
+      <input id="disc" className="input" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Discount code" autoCapitalize="characters" autoComplete="off" autoFocus maxLength={20} />
+      <button className="btn btn-dark btn-sm" disabled={busy}>{busy ? "Checking…" : "Apply"}</button>
+      {error && <p className="alert" role="alert" style={{ gridColumn: "1 / -1", margin: 0 }}>{error}</p>}
     </form>
   );
 }

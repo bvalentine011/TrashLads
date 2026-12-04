@@ -2,7 +2,7 @@ import { addDays, bookableDates, CAPACITY, canCancel, easternNow, PRICING, TERMS
 import type { DataSource, PropertyInput, SignUpInput } from "./source";
 import { checkCommunity, slugFor } from "./communities";
 import { buildCustomerList } from "./customers";
-import type { Booking, BookingDraft, BookingStatus, NightTotals, Property, RefundRequest, SessionUser, SupportRequest, Unsubscribe } from "./types";
+import type { Booking, BookingDraft, DiscountCode, BookingStatus, NightTotals, Property, RefundRequest, SessionUser, SupportRequest, Unsubscribe } from "./types";
 
 /**
  * In-memory stand-in for Firebase, for `npm run dev:demo`. Same rules as the
@@ -23,9 +23,16 @@ const RESIDENT: SessionUser = {
 };
 const OWNER: SessionUser = { uid: "demo-owner", email: "owner@trashlads.test", name: "Trash Lads owner", isOwner: true, registrationTermsVersion: TERMS.registrationTermsVersion };
 
-function price(bags: number) {
+function price(bags: number, d?: DiscountCode) {
   const bagSubtotalCents = PRICING.perBagCents * bags;
-  return { currency: "usd", bagCount: bags, baseFeeCents: PRICING.baseFeeCents, perBagCents: PRICING.perBagCents, bagSubtotalCents, subtotalCents: totalFor(bags), taxCents: 0, totalCents: totalFor(bags) };
+  const subtotal = totalFor(bags);
+  let off = 0;
+  if (d) off = Math.min(d.percentOff ? Math.round((subtotal * d.percentOff) / 100) : (d.amountOffCents ?? 0), subtotal - 50);
+  return {
+    currency: "usd", bagCount: bags, baseFeeCents: PRICING.baseFeeCents, perBagCents: PRICING.perBagCents, bagSubtotalCents, subtotalCents: subtotal,
+    ...(d && off > 0 ? { discountCode: d.code, discountCents: off } : {}),
+    taxCents: 0, totalCents: subtotal - off,
+  };
 }
 
 let seq = 100;
@@ -72,6 +79,21 @@ export function createDemoSource(): DataSource {
   let session: SessionUser | null = saved?.session ? users.get(saved.session) ?? null : null;
   const bookings = new Map((saved?.bookings ?? sampleBookings()).map((b) => [b.id, b]));
   let demoPush = false;
+  const demoDiscounts = new Map<string, DiscountCode>([
+    ["WELCOME30", { code: "WELCOME30", description: "30% off your first pickup", percentOff: 30, newCustomersOnly: true, active: true, redemptions: 0 }],
+  ]);
+  function demoCheckCode(raw: string): DiscountCode {
+    const code = raw.trim().toUpperCase();
+    const d = demoDiscounts.get(code);
+    if (!d) throw new Error("That code isn't valid. Check the spelling and try again.");
+    if (!d.active) throw new Error("That code isn't active right now.");
+    if (d.expiresOn && easternNow().date > d.expiresOn) throw new Error("That code has expired.");
+    if (d.maxRedemptions !== undefined && (d.redemptions ?? 0) >= d.maxRedemptions) throw new Error("That code has been used up.");
+    const mine = [...bookings.values()].filter((b) => b.uid === me().uid);
+    if (mine.some((b) => b.price.discountCode === code && b.status !== "canceled")) throw new Error("You've already used this code.");
+    if (d.newCustomersOnly && mine.some((b) => b.paidAt)) throw new Error("This code is for your first pickup only.");
+    return d;
+  }
   const demoAnnounced = new Map<string, number>();
   /** Demo pickup photos live only for this browser tab. */
   const demoPhotos = new Map<string, string>();
@@ -246,9 +268,25 @@ export function createDemoSource(): DataSource {
       return watch(() => [...support.values()].filter((r) => r.uid === session?.uid).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), cb);
     },
 
+    async previewDiscount(code, bagCount) {
+      await wait();
+      const d = demoCheckCode(code);
+      return { code: d.code, description: d.description, price: price(bagCount, d) };
+    },
+    async ownerListDiscounts() {
+      owner();
+      await wait();
+      return [...demoDiscounts.values()].map((d) => ({ ...d })).sort((a, b) => a.code.localeCompare(b.code));
+    },
+    async ownerSaveDiscount(d) {
+      owner();
+      await wait();
+      demoDiscounts.set(d.code, { ...d });
+    },
     async demoCheckout(draft: BookingDraft, opts) {
       await new Promise((r) => setTimeout(r, 900));
       const u = me();
+      const disc = opts.discountCode ? demoCheckCode(opts.discountCode) : undefined;
       const t = totals(draft.serviceDate);
       if (t.stops + 1 > CAPACITY.maxStopsPerNight || t.bags + draft.bagCount > CAPACITY.maxBagsPerNight) throw new Error("That night is full. Choose another night.");
       const dupe = [...bookings.values()].some((b) => b.uid === u.uid && b.serviceDate === draft.serviceDate && b.propertyId === draft.propertyId && b.unitLabel === draft.unitLabel.toUpperCase() && ["confirmed", "in_progress", "completed"].includes(b.status));
@@ -257,10 +295,10 @@ export function createDemoSource(): DataSource {
       const known = prop?.buildings?.find((x) => x.label === draft.buildingLabel)?.units?.includes(draft.unitLabel.toUpperCase()) ?? false;
       const b: Booking = {
         id: `bk_${Math.random().toString(36).slice(2, 10)}`, uid: u.uid, propertyId: draft.propertyId, buildingLabel: draft.buildingLabel ?? "", unitLabel: draft.unitLabel.toUpperCase(),
-        locationUnverified: !known, serviceDate: draft.serviceDate, bagCount: draft.bagCount, instructions: draft.instructions, contact: draft.contact, price: price(draft.bagCount),
+        locationUnverified: !known, serviceDate: draft.serviceDate, bagCount: draft.bagCount, instructions: draft.instructions, contact: draft.contact, price: price(draft.bagCount, disc),
         status: "confirmed", paidAt: new Date().toISOString(), amountRefundedCents: 0, refundState: "none", createdAt: new Date().toISOString(),
       };
-      void opts;
+      if (disc) disc.redemptions = (disc.redemptions ?? 0) + 1;
       bookings.set(b.id, b);
       emit();
       return b.id;

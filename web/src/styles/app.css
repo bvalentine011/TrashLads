@@ -363,3 +363,13 @@ dialog::backdrop { background: rgb(16 42 38 / .55); }
 .terms-list { margin: 0; padding-left: 1.15rem; display: grid; gap: .35rem; }
 .terms section h2.sec-title { font-size: 1.08rem; }
 .terms section[id] { scroll-margin-top: 1rem; }
+
+/* Discount codes */
+.sum-discount span:last-child { color: var(--dusk); font-weight: 800; }
+.discount-open { margin-top: .6rem; }
+.discount-form { display: grid; grid-template-columns: 1fr auto; gap: .5rem; margin-top: .7rem; align-items: center; }
+.discount-form .input { text-transform: uppercase; letter-spacing: .04em; }
+.discount-applied { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin: .6rem 0 0; padding: .55rem .8rem; border-radius: 10px; background: rgb(255 227 163 / .14); color: var(--dusk); font-weight: 700; font-size: .92rem; }
+.order .discount-applied .btn-ghost, .order .discount-open { color: var(--dusk); }
+.order .discount-form .input { background: #fff; }
+.disc-code { font-family: inherit; letter-spacing: .05em; text-transform: uppercase; }

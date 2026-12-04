@@ -18,6 +18,9 @@ export interface Price {
   bagSubtotalCents: number;
   subtotalCents: number;
   taxCents: number;
+  /** Set when a discount code was applied. */
+  discountCode?: string;
+  discountCents?: number;
   totalCents: number;
 }
 
@@ -140,4 +143,17 @@ export interface CustomerSummary {
   /** Paid bookings (confirmed, on route, completed, missed or canceled after paying). */
   bookings: number;
   lastPickupDate?: string;
+}
+
+/** Owner-managed discount code (discountCodes/{code}). */
+export interface DiscountCode {
+  code: string;
+  description?: string;
+  percentOff?: number;
+  amountOffCents?: number;
+  newCustomersOnly: boolean;
+  active: boolean;
+  maxRedemptions?: number;
+  redemptions?: number;
+  expiresOn?: string;
 }

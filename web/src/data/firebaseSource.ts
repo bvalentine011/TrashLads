@@ -10,6 +10,7 @@ import { getFunctions, httpsCallable } from "firebase/functions";
 import { checkCommunity, slugFor } from "./communities";
 import { buildCustomerList } from "./customers";
 import { pushStatus, turnOffPush, turnOnPush } from "./push";
+import type { DiscountCode } from "./types";
 import type { DataSource, NearbyResult, PropertyInput, SignUpInput } from "./source";
 import type { Booking, BookingStatus, NightTotals, Property, RefundRequest, SupportCategory, SupportRequest, SupportStatus } from "./types";
 
@@ -137,6 +138,17 @@ export function createFirebaseSource(): DataSource {
       await setDoc(doc(db, "users", uid()), data, { merge: true });
     },
 
+    async previewDiscount(code: string, bagCount: number) {
+      return (await call("previewDiscountCode", { code, bagCount })) as import("../payments/api").DiscountPreview;
+    },
+    async ownerListDiscounts() {
+      const snap = await getDocs(collection(db, "discountCodes"));
+      return snap.docs.map((d) => ({ ...(d.data() as DiscountCode), code: d.id })).sort((a, b) => a.code.localeCompare(b.code));
+    },
+    async ownerSaveDiscount(d: DiscountCode) {
+      const clean = Object.fromEntries(Object.entries(d).filter(([, v]) => v !== undefined && v !== ""));
+      await setDoc(doc(db, "discountCodes", d.code), clean);
+    },
     pushStatus: () => pushStatus(),
     async enablePush() {
       const token = await turnOnPush();

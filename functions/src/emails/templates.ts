@@ -155,7 +155,7 @@ export interface ConfirmationInput {
 export interface ReceiptInput {
   bookingId: string;
   serviceDate: string;
-  price: { baseFeeCents: number; perBagCents: number; bagCount: number; taxCents: number; totalCents: number };
+  price: { baseFeeCents: number; perBagCents: number; bagCount: number; taxCents: number; totalCents: number; discountCode?: string; discountCents?: number };
   paidAt?: string;
   paidWith?: { brand: string; last4: string; wallet?: string };
 }
@@ -186,6 +186,7 @@ function receiptLines(r: ReceiptInput): { items: [string, string][]; meta: [stri
   const items: [string, string][] = [
     ["Pickup fee", money(p.baseFeeCents)],
     [`Bags (${p.bagCount} × ${money(p.perBagCents)})`, money(p.perBagCents * p.bagCount)],
+    ...(p.discountCents ? ([[`Discount (${p.discountCode})`, `-${money(p.discountCents)}`]] as [string, string][]) : []),
     ["Tax", money(p.taxCents)],
     ["Total paid", money(p.totalCents)],
   ];

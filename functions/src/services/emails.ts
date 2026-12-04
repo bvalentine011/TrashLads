@@ -69,7 +69,11 @@ export async function sendConfirmationIfNewlyConfirmed(
   const receipt = {
     bookingId: after.id,
     serviceDate: after.serviceDate,
-    price: { baseFeeCents: after.price.baseFeeCents, perBagCents: after.price.perBagCents, bagCount: after.price.bagCount, taxCents: after.price.taxCents, totalCents: after.price.totalCents },
+    price: {
+      baseFeeCents: after.price.baseFeeCents, perBagCents: after.price.perBagCents, bagCount: after.price.bagCount,
+      taxCents: after.price.taxCents, totalCents: after.price.totalCents,
+      discountCode: after.price.discountCode, discountCents: after.price.discountCents,
+    },
     paidAt: after.paidAt,
     paidWith: after.paidWith,
   };

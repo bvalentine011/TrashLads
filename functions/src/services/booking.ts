@@ -7,6 +7,7 @@ import { priceFor, type PriceBreakdown } from "../pricing";
 import type { Caller, Ctx } from "./context";
 import { ensureStripeCustomer } from "./customers";
 import { requireCurrentRegistrationTerms, STATEMENTS } from "./terms";
+import { checkDiscount } from "./discounts";
 
 export interface CreateBookingPaymentRequest {
   /** A random id the client creates once per checkout, so retries never double-book. */
@@ -138,12 +139,16 @@ export async function createBookingPayment(ctx: Ctx, caller: Caller, raw: unknow
   const req = validateRequest(raw, now);
   const property = await ctx.store.getProperty(req.propertyId);
   assertPropertyServed(property);
-  const price = priceFor(req.bagCount);
   const customerId = await ensureStripeCustomer(ctx, caller);
   const bookingId = bookingIdFor(caller.uid, req.clientRequestId);
 
   const existing = await ctx.store.getBooking(bookingId);
   if (existing) return resumeExisting(ctx, caller, existing);
+
+  // A discount code is checked here, on the server; the customer pays the discounted total.
+  const rawCode = (raw as { discountCode?: unknown } | null)?.discountCode;
+  const discount = rawCode ? await checkDiscount(ctx, caller, rawCode, bookingId) : null;
+  const price = priceFor(req.bagCount, discount ? { code: discount.code, percentOff: discount.percentOff, amountOffCents: discount.amountOffCents } : undefined);
 
   const nowIso = now.toISOString();
   const holdExpiresAt = new Date(now.getTime() + PAYMENTS.holdMinutes * 60_000).toISOString();

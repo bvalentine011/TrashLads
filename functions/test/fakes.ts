@@ -1,5 +1,5 @@
 import type { CreatePaymentIntentInput, GatewayPaymentIntent, GatewayPaymentMethod, PaymentGateway, PickupPhoto, Store, TermsAcceptance } from "../src/domain/ports";
-import { ACTIVE_STATUSES, type AuditEntry, type Booking, type BookingStatus, type Property, type RefundRequest, type UserRecord } from "../src/domain/types";
+import { ACTIVE_STATUSES, type AuditEntry, type DiscountCode, type Booking, type BookingStatus, type Property, type RefundRequest, type UserRecord } from "../src/domain/types";
 import { AppError } from "../src/domain/errors";
 import type { Caller, Ctx } from "../src/services/context";
 import { TERMS } from "../src/config";
@@ -18,6 +18,7 @@ export class MemoryStore implements Store {
   events = new Map<string, { status: "processing" | "done"; claimedAt: string }>();
   auditLog: AuditEntry[] = [];
   photos = new Map<string, PickupPhoto>();
+  discounts = new Map<string, DiscountCode>();
   acceptances: (TermsAcceptance & { id?: string })[] = [];
 
   private unitKey(b: Booking) {
@@ -59,6 +60,14 @@ export class MemoryStore implements Store {
 
   async listBookingsForDate(d: string) { return clone([...this.bookings.values()].filter((b) => b.serviceDate === d)); }
 
+  async getDiscountCode(code: string) {
+    const d = this.discounts.get(code);
+    return d ? clone(d) : null;
+  }
+  async countDiscountRedemption(code: string) {
+    const d = this.discounts.get(code);
+    if (d) d.redemptions = (d.redemptions ?? 0) + 1;
+  }
   async listBookingsForUser(uid: string) {
     return clone([...this.bookings.values()].filter((b) => b.uid === uid));
   }

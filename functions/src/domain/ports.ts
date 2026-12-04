@@ -1,4 +1,4 @@
-import type { AuditEntry, Booking, BookingStatus, Property, RefundRequest, UserRecord } from "./types";
+import type { AuditEntry, Booking, BookingStatus, DiscountCode, Property, RefundRequest, UserRecord } from "./types";
 
 /**
  * Persistence the services need. The Firestore adapter implements every method
@@ -69,6 +69,9 @@ export interface Store {
    * and takes one on the new night (if there's room and the account hasn't booked that unit then).
    */
   moveBooking(bookingId: string, uid: string, newDate: string, limits: { maxStops: number; maxBags: number }, nowIso: string): Promise<Booking>;
+  getDiscountCode(code: string): Promise<DiscountCode | null>;
+  /** Adds one paid use to a code. */
+  countDiscountRedemption(code: string): Promise<void>;
   /** Bookings for one customer (all statuses). */
   listBookingsForUser(uid: string): Promise<Booking[]>;
   /**

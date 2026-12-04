@@ -5,6 +5,7 @@ import { useData } from "../data/DataContext";
 import type { PushStatus } from "../data/push";
 import type { EmailPrefs, Property } from "../data/types";
 import { prettyPhone } from "./OwnerCustomers";
+import { OwnerDiscounts } from "./OwnerDiscounts";
 import { api } from "../payments/api";
 import { SavedCards } from "../payments/SavedCards";
 
@@ -99,6 +100,8 @@ export function Account() {
           </section>
         )
       )}
+
+      {user?.isOwner && <OwnerDiscounts />}
 
       {!user?.isOwner && <DeleteAccount />}
     </div>

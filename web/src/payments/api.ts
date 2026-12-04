@@ -11,6 +11,9 @@ export interface Price {
   baseFeeCents: number;
   perBagCents: number;
   subtotalCents: number;
+  /** Set when a discount code was applied. */
+  discountCode?: string;
+  discountCents?: number;
   taxCents: number;
   totalCents: number;
 }
@@ -38,6 +41,8 @@ export interface StartBookingPaymentRequest extends BookingDraft {
   clientRequestId: string;
   acceptedServiceTermsVersion: string;
   saveCardConsentVersion?: string;
+  /** Checked again on the server; the PaymentIntent is for the discounted total. */
+  discountCode?: string;
 }
 
 export interface StartBookingPaymentResult {
@@ -60,6 +65,7 @@ export const api = {
   acceptTerms: call<{ version: string; ageConfirmed: boolean }, { version: string }>("acceptTerms"),
   getCheckoutSetup: call<Record<string, never>, CheckoutSetup>("getCheckoutSetup"),
   startBookingPayment: call<StartBookingPaymentRequest, StartBookingPaymentResult>("startBookingPayment"),
+  previewDiscountCode: call<{ code: string; bagCount: number }, DiscountPreview>("previewDiscountCode"),
   cancelMyBooking: call<{ bookingId: string }, { canceled: boolean; refundRequestId?: string; reason?: string }>("cancelMyBooking"),
   requestRefund: call<{ bookingId: string; reason: string }, { refundRequestId: string }>("requestRefund"),
   startSaveCard: call<{ consentVersion: string }, { clientSecret: string }>("startSaveCard"),
@@ -79,3 +85,9 @@ export function errorMessage(err: unknown): string {
 }
 
 export const money = (cents: number) => (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
+
+export interface DiscountPreview {
+  code: string;
+  description?: string;
+  price: Price;
+}

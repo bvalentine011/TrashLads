@@ -107,3 +107,20 @@ export interface AuditEntry {
   refundRequestId?: string;
   detail?: Record<string, unknown>;
 }
+
+/** discountCodes/{CODE}: managed by the owner in the app. */
+export interface DiscountCode {
+  code: string;
+  description?: string;
+  /** Exactly one of these. */
+  percentOff?: number;
+  amountOffCents?: number;
+  /** Only for customers who haven't paid for a pickup before. */
+  newCustomersOnly: boolean;
+  active: boolean;
+  /** Total uses allowed across all customers (paid bookings). Unlimited if missing. */
+  maxRedemptions?: number;
+  redemptions?: number;
+  /** Last day it works (YYYY-MM-DD, Eastern). No end date if missing. */
+  expiresOn?: string;
+}
