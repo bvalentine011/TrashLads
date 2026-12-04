@@ -15,35 +15,36 @@ export const BuildingIcon = icon(<><path d="M4 21V5l8-3v19" /><path d="M12 9h8v1
 export const PeopleIcon = icon(<><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5" /><path d="M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c1.7.7 3 2.4 3.5 5.2" /></>);
 export const UserIcon = icon(<><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></>);
 
-/** A tied trash bag. Filled, so it reads at small sizes. */
+/** A tied trash bag: green fill, outline in the current text color, orange tie. */
 export function TrashBag(p: SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="4 2.5 16 19" fill="currentColor" aria-hidden {...p}>
-      <path d="M12 7.4 9 3.6M12 7.4l3-3.8" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" />
-      <path d="M10.2 7.2h3.6l.3 1C17.6 9.9 19.2 13 18.8 16.6c-.3 2.9-2.8 4.6-6.8 4.6s-6.5-1.7-6.8-4.6C4.8 13 6.4 9.9 9.9 8.2z" />
-      <path d="M9 12.4c-.5 1.3-.4 2.8.3 4" fill="none" stroke="#F6F8F4" strokeOpacity={0.55} strokeWidth={1.3} strokeLinecap="round" />
+    <svg viewBox="8.4 3.4 31.2 39.8" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden {...p}>
+      <path d="M19.6 14.2h8.8l.9 2C35.8 19.3 39 25.4 38.2 32.4c-.6 5.7-5.8 9.4-14.2 9.4s-13.6-3.7-14.2-9.4C9 25.4 12.2 19.3 18.7 16.2z"
+        fill="var(--bag-fill, #3E6B4F)" stroke="currentColor" strokeWidth={2.6} />
+      <path d="M24 14 18 5.5M24 14l6-8.5" stroke="currentColor" strokeWidth={2.6} />
+      <path d="M20.5 15.2h7" stroke="#F47B20" strokeWidth={3.4} />
+      <path d="M17.2 25.5c-.9 2.4-.8 5 .5 7.2" stroke="#F6F8F4" strokeOpacity={0.6} strokeWidth={2.2} />
     </svg>
   );
 }
 
-/** A stack of flattened cardboard boxes tied with twine. Drawn to sit beside the trash bag. */
+/** A closed, taped box sitting on a broken-down (flattened) box. The wavy line is the corrugated layer. */
 export function FlatBoxes(p: SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 26 20" aria-hidden {...p}>
-      <g fill="currentColor">
-        <rect x="1.5" y="14.6" width="23" height="4.4" rx=".8" />
-        <rect x="2.4" y="9.3" width="21.2" height="4.4" rx=".8" transform="rotate(-3.5 13 11.5)" />
-        <rect x="2" y="4" width="22" height="4.4" rx=".8" transform="rotate(2.5 13 6.2)" />
-      </g>
-      {/* corrugated edges */}
-      <g fill="none" stroke="var(--box-line, #6B4423)" strokeOpacity={0.55} strokeWidth={0.9} strokeLinecap="round" strokeDasharray="1.2 1.3">
-        <path d="M3.5 16.8h19" />
-        <path d="M4 11.6l18-1.1" transform="rotate(-0.5 13 11)" />
-        <path d="M3.8 6.1l18.5.8" />
-      </g>
-      {/* twine */}
-      <path d="M13.3 2.9v17" fill="none" stroke="var(--box-twine, #F6F8F4)" strokeWidth={1.3} />
-      <circle cx="13.3" cy="3.3" r="1.1" fill="var(--box-twine, #F6F8F4)" />
+    <svg viewBox="4 13.5 72 41" strokeLinejoin="round" strokeLinecap="round" aria-hidden {...p}>
+      {/* flattened box lying down */}
+      <path d="M14 38H74L66 48H6Z" fill="#D8A96F" />
+      <path d="M66 48 74 38V42L66 52Z" fill="#A9773F" />
+      <path d="M6 48H66V52H6Z" fill="#E8C99B" />
+      <path d="M6 50q1.5-1.5 3 0t3 0 3 0 3 0 3 0 3 0 3 0 3 0 3 0 3 0 3 0 3 0 3 0 3 0 3 0 3 0 3 0 3 0 3 0 3 0" fill="none" stroke="#6B4423" strokeWidth={1.3} />
+      <path d="M14 38H74L66 48H6ZM6 48V52H66L74 42V38M66 48V52" fill="none" stroke="currentColor" strokeWidth={2.4} />
+      {/* closed box on top */}
+      <path d="M24 22H48V40H24Z" fill="#C98F52" />
+      <path d="M48 22 54 15.5V33.5L48 40Z" fill="#A8733C" />
+      <path d="M24 22 30 15.5H54L48 22Z" fill="#E2BC88" />
+      <path d="M27 18.75H51" stroke="#6B4423" strokeOpacity={0.55} strokeWidth={1.1} />
+      <path d="M33.6 22 39.6 15.5H43.4L37.4 22ZM33.6 22H37.4V27.5H33.6Z" fill="#F47B20" />
+      <path d="M24 22H48V40H24ZM48 22 54 15.5H30L24 22M48 40 54 33.5V15.5" fill="none" stroke="currentColor" strokeWidth={2.4} />
     </svg>
   );
 }
