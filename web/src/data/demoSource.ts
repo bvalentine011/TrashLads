@@ -409,6 +409,7 @@ export function createDemoSource(): DataSource {
         { uid: "demo-a", name: "Alicia Moreno", email: "alicia@example.com", phone: "5550100201", defaultPropertyId: "sample-commons", defaultBuildingLabel: "Building A", defaultUnitLabel: "112" },
         { uid: "demo-b", name: "Devon Price", email: "devon@example.com", phone: "5550100202", defaultPropertyId: "example-lofts", defaultBuildingLabel: "North", defaultUnitLabel: "3C" },
         { uid: "demo-c", name: "Marcus Bell", email: "marcus@example.com", phone: "5550100203" },
+        { uid: "demo-neighbor-5", name: "Neighbor 5", email: "neighbor5@trashlads.test", phone: "5550100205", defaultPropertyId: "sample-commons" },
       ];
       const fromSession = [...users.values()].map((u) => ({
         uid: u.uid, name: u.name, email: u.email, phone: u.phone,

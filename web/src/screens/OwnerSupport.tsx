@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { shortRef, StatusBadge } from "../components/ui";
 import { money } from "../data/rules";
+import { prettyPhone } from "./OwnerCustomers";
 import { useData, useLive } from "../data/DataContext";
-import type { RefundRequest, SupportRequest, SupportStatus } from "../data/types";
+import type { CustomerSummary, RefundRequest, SupportRequest, SupportStatus } from "../data/types";
 
 const CATEGORY: Record<string, string> = {
   missed_pickup: "Missed pickup", billing: "Charge or refund", damage: "Damage or left behind", account: "Account", other: "Other",
@@ -87,6 +88,18 @@ function SupportItem({ r }: { r: SupportRequest }) {
 
 function RefundQueue({ refunds }: { refunds: RefundRequest[] }) {
   const { data } = useData();
+  // Who asked: name, email and phone from the customer directory.
+  const [people, setPeople] = useState<Record<string, CustomerSummary>>({});
+  const [peopleLoaded, setPeopleLoaded] = useState(false);
+  const uids = refunds.map((r) => r.uid).sort().join(",");
+  useEffect(() => {
+    if (!uids || uids.split(",").every((u) => people[u])) return;
+    data.ownerListCustomers()
+      .then((list) => setPeople(Object.fromEntries(list.map((c) => [c.uid, c]))))
+      .catch(() => {})
+      .finally(() => setPeopleLoaded(true));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, uids]);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -113,6 +126,14 @@ function RefundQueue({ refunds }: { refunds: RefundRequest[] }) {
         {refunds.map((r) => (
           <li key={r.id} style={{ borderTop: "1px solid var(--line-soft)", paddingTop: "1rem", display: "grid", gap: ".6rem" }}>
             <div className="split"><span className="row" style={{ gap: ".5rem" }}><span className="badge refund">Refund request</span><b>{shortRef(r.bookingId)}</b></span><span className="muted small">Up to {money(r.requestedCents)}, {new Date(r.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span></div>
+            <p className="small">
+              {people[r.uid] ? (
+                <>
+                  <b>{people[r.uid].name}</b>, <a href={`mailto:${people[r.uid].email}`}>{people[r.uid].email}</a>
+                  {people[r.uid].phone && <>, <a href={`tel:${people[r.uid].phone}`}>{prettyPhone(people[r.uid].phone!)}</a></>}
+                </>
+              ) : <span className="muted">{peopleLoaded ? "Customer details not found (the account may have been deleted)." : "Loading customer…"}</span>}
+            </p>
             <p>“{r.reason}”</p>
             <div className="grid2">
               <div className="field">
