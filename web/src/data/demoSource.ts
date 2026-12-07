@@ -343,7 +343,7 @@ export function createDemoSource(): DataSource {
       return n;
     },
     watchRefundQueue(cb) {
-      return watch(() => [...refunds.values()].filter((r) => ["pending_review", "approved", "failed"].includes(r.status)), cb);
+      return watch(() => [...refunds.values()], cb);
     },
     async ownerReviewRefund(rid, decision, amountCents, note) {
       owner();

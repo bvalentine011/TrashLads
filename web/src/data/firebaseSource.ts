@@ -284,7 +284,7 @@ export function createFirebaseSource(): DataSource {
     },
 
     watchRefundQueue(cb) {
-      return onSnapshot(query(collection(db, "refundRequests"), where("status", "in", ["pending_review", "approved", "failed"])), (s) =>
+      return onSnapshot(collection(db, "refundRequests"), (s) =>
         cb(s.docs.map((d) => d.data() as RefundRequest).sort(byNewest)),
       );
     },

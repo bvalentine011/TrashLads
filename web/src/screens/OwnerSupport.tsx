@@ -10,34 +10,72 @@ const CATEGORY: Record<string, string> = {
 };
 const STATUS: Record<SupportStatus, string> = { open: "Open", in_progress: "In progress", resolved: "Resolved" };
 
+/** Where a refund request sits among the support tabs. */
+function refundTab(r: RefundRequest): SupportStatus {
+  if (r.status === "pending_review" || r.status === "failed") return "open";
+  if (r.status === "approved") return "in_progress";
+  return "resolved";
+}
+/** Customer cancellations and refunds you send yourself are automatic, not requests to handle. */
+const isRequest = (r: RefundRequest) => r.status === "pending_review" || r.origin === "customer_exception";
+const when = (iso: string) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+type Item = { kind: "refund"; r: RefundRequest } | { kind: "support"; r: SupportRequest };
+
 export function OwnerSupport() {
   const { data } = useData();
-  const all = useLive<SupportRequest[]>((cb) => data.watchSupportQueue(cb), [data]);
-  const refunds = (useLive<RefundRequest[]>((cb) => data.watchRefundQueue(cb), [data]) ?? []).filter((r) => r.status === "pending_review");
+  const support = useLive<SupportRequest[]>((cb) => data.watchSupportQueue(cb), [data]);
+  const refundsAll = useLive<RefundRequest[]>((cb) => data.watchRefundQueue(cb), [data]);
+  const refunds = (refundsAll ?? []).filter(isRequest);
   const [tab, setTab] = useState<SupportStatus>("open");
-  const list = (all ?? []).filter((r) => r.status === tab);
+
+  // Who asked for each refund: name, email and phone from the customer directory.
+  const [people, setPeople] = useState<Record<string, CustomerSummary>>({});
+  const [peopleLoaded, setPeopleLoaded] = useState(false);
+  const uids = [...new Set(refunds.map((r) => r.uid))].sort().join(",");
+  useEffect(() => {
+    if (!uids || uids.split(",").every((u) => people[u])) return;
+    data.ownerListCustomers()
+      .then((list) => setPeople(Object.fromEntries(list.map((c) => [c.uid, c]))))
+      .catch(() => {})
+      .finally(() => setPeopleLoaded(true));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, uids]);
+
+  const items: Item[] = [
+    ...refunds.map((r) => ({ kind: "refund" as const, r })),
+    ...(support ?? []).map((r) => ({ kind: "support" as const, r })),
+  ];
+  const tabOf = (i: Item) => (i.kind === "refund" ? refundTab(i.r) : i.r.status);
+  // Refund requests first, then newest first.
+  const list = items
+    .filter((i) => tabOf(i) === tab)
+    .sort((x, y) => (x.kind === y.kind ? y.r.createdAt.localeCompare(x.r.createdAt) : x.kind === "refund" ? -1 : 1));
+  const loading = support === undefined || refundsAll === undefined;
 
   return (
     <>
       <div className="page-head">
         <div>
           <h1 className="page-title">Support</h1>
-          <p className="page-sub">Everything residents need from you. Refund requests come first; replies you add to support messages show on their Help page.</p>
+          <p className="page-sub">Refund requests and messages from the Help page, all in one place. Refund requests come first.</p>
         </div>
       </div>
-      {refunds.length > 0 && <RefundQueue refunds={refunds} />}
-      <h2 className="sec-title" style={{ margin: "1.5rem 0 .75rem" }}>Support messages</h2>
       <div className="tabs" role="tablist" aria-label="Support status">
         {(Object.keys(STATUS) as SupportStatus[]).map((s) => (
           <button key={s} role="tab" aria-selected={tab === s} className="tab" onClick={() => setTab(s)}>
-            {STATUS[s]} <span className="n">{(all ?? []).filter((r) => r.status === s).length}</span>
+            {STATUS[s]} <span className="n">{items.filter((i) => tabOf(i) === s).length}</span>
           </button>
         ))}
       </div>
-      {all === undefined ? <p className="muted">Loading…</p> : list.length === 0 ? (
-        <div className="card empty"><p>Nothing {STATUS[tab].toLowerCase()}</p><p>New reports from the Help page land in Open.</p></div>
+      {loading ? <p className="muted">Loading…</p> : list.length === 0 ? (
+        <div className="card empty"><p>Nothing {STATUS[tab].toLowerCase()}</p><p>New refund requests and Help page messages land in Open.</p></div>
       ) : (
-        <ul className="queue">{list.map((r) => <SupportItem key={r.id} r={r} />)}</ul>
+        <ul className="queue">
+          {list.map((i) => i.kind === "refund"
+            ? <RefundItem key={i.r.id} r={i.r} person={people[i.r.uid]} peopleLoaded={peopleLoaded} />
+            : <SupportItem key={i.r.id} r={i.r} />)}
+        </ul>
       )}
     </>
   );
@@ -86,72 +124,70 @@ function SupportItem({ r }: { r: SupportRequest }) {
   );
 }
 
-function RefundQueue({ refunds }: { refunds: RefundRequest[] }) {
+function RefundItem({ r, person, peopleLoaded }: { r: RefundRequest; person?: CustomerSummary; peopleLoaded: boolean }) {
   const { data } = useData();
-  // Who asked: name, email and phone from the customer directory.
-  const [people, setPeople] = useState<Record<string, CustomerSummary>>({});
-  const [peopleLoaded, setPeopleLoaded] = useState(false);
-  const uids = refunds.map((r) => r.uid).sort().join(",");
-  useEffect(() => {
-    if (!uids || uids.split(",").every((u) => people[u])) return;
-    data.ownerListCustomers()
-      .then((list) => setPeople(Object.fromEntries(list.map((c) => [c.uid, c]))))
-      .catch(() => {})
-      .finally(() => setPeopleLoaded(true));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, uids]);
-  const [amounts, setAmounts] = useState<Record<string, string>>({});
-  const [notes, setNotes] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState<string | null>(null);
+  const [amount, setAmount] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  async function decide(r: RefundRequest, decision: "approve" | "deny") {
-    setBusy(r.id);
+  const pending = r.status === "pending_review";
+  async function decide(decision: "approve" | "deny") {
+    setBusy(true);
     setError(null);
     try {
-      const dollars = amounts[r.id];
-      const cents = dollars ? Math.round(parseFloat(dollars) * 100) : undefined;
-      await data.ownerReviewRefund(r.id, decision, decision === "approve" ? cents : undefined, notes[r.id]);
+      const cents = amount ? Math.round(parseFloat(amount) * 100) : undefined;
+      await data.ownerReviewRefund(r.id, decision, decision === "approve" ? cents : undefined, note.trim() || undefined);
     } catch (e) {
       setError((e as Error).message);
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   }
+  const outcome =
+    r.status === "refunded" ? `Refunded ${money(r.approvedCents ?? r.requestedCents)}.` :
+    r.status === "denied" ? "Denied." :
+    r.status === "approved" ? `Approved ${money(r.approvedCents ?? r.requestedCents)}. Stripe is sending the refund.` :
+    r.status === "failed" ? "The refund didn't go through in Stripe. Check Stripe, then refund it from the stop on the Route page." : null;
   return (
-    <section className="card pad refund-flag" aria-labelledby="rq-h">
-      <h2 id="rq-h" className="sec-title">Refund requests <span className="badge refund" style={{ marginLeft: ".4rem" }}>{refunds.length}</span></h2>
-      <p className="muted small">Approve to refund the card through Stripe, or deny with a note. The resident sees your decision in My Pickups.</p>
-      {error && <p className="alert" role="alert" style={{ marginTop: ".75rem" }}>{error}</p>}
-      <ul className="queue" style={{ marginTop: "1rem" }}>
-        {refunds.map((r) => (
-          <li key={r.id} style={{ borderTop: "1px solid var(--line-soft)", paddingTop: "1rem", display: "grid", gap: ".6rem" }}>
-            <div className="split"><span className="row" style={{ gap: ".5rem" }}><span className="badge refund">Refund request</span><b>{shortRef(r.bookingId)}</b></span><span className="muted small">Up to {money(r.requestedCents)}, {new Date(r.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span></div>
-            <p className="small">
-              {people[r.uid] ? (
-                <>
-                  <b>{people[r.uid].name}</b>, <a href={`mailto:${people[r.uid].email}`}>{people[r.uid].email}</a>
-                  {people[r.uid].phone && <>, <a href={`tel:${people[r.uid].phone}`}>{prettyPhone(people[r.uid].phone!)}</a></>}
-                </>
-              ) : <span className="muted">{peopleLoaded ? "Customer details not found (the account may have been deleted)." : "Loading customer…"}</span>}
-            </p>
-            <p>“{r.reason}”</p>
-            <div className="grid2">
-              <div className="field">
-                <label htmlFor={`amt-${r.id}`}>Refund amount ($)</label>
-                <input id={`amt-${r.id}`} className="input num" inputMode="decimal" placeholder={(r.requestedCents / 100).toFixed(2)} value={amounts[r.id] ?? ""} onChange={(e) => setAmounts({ ...amounts, [r.id]: e.target.value })} />
-              </div>
-              <div className="field">
-                <label htmlFor={`note-${r.id}`}>Note to the resident</label>
-                <input id={`note-${r.id}`} className="input" placeholder="Required if you deny" value={notes[r.id] ?? ""} onChange={(e) => setNotes({ ...notes, [r.id]: e.target.value })} />
-              </div>
+    <li className={`card pad${pending || r.status === "failed" ? " refund-flag" : ""}`} style={{ display: "grid", gap: ".6rem" }}>
+      <div className="split">
+        <span className="row" style={{ gap: ".5rem" }}>
+          <span className="badge refund">Refund request</span>
+          <b>{shortRef(r.bookingId)}</b>
+        </span>
+        <span className="muted small">Up to {money(r.requestedCents)}, {when(r.createdAt)}</span>
+      </div>
+      <p className="small">
+        {person ? (
+          <>
+            <b>{person.name}</b>, <a href={`mailto:${person.email}`}>{person.email}</a>
+            {person.phone && <>, <a href={`tel:${person.phone}`}>{prettyPhone(person.phone)}</a></>}
+          </>
+        ) : <span className="muted">{peopleLoaded ? "Customer details not found (the account may have been deleted)." : "Loading customer…"}</span>}
+      </p>
+      <p>“{r.reason}”</p>
+      {pending ? (
+        <>
+          <div className="grid2">
+            <div className="field">
+              <label htmlFor={`amt-${r.id}`}>Refund amount ($)</label>
+              <input id={`amt-${r.id}`} className="input num" inputMode="decimal" placeholder={(r.requestedCents / 100).toFixed(2)} value={amount} onChange={(e) => setAmount(e.target.value)} />
             </div>
-            <div className="row">
-              <button className="btn btn-dark btn-sm" disabled={busy === r.id} onClick={() => decide(r, "approve")}>Approve refund</button>
-              <button className="btn btn-outline btn-sm" disabled={busy === r.id} onClick={() => decide(r, "deny")}>Deny</button>
+            <div className="field">
+              <label htmlFor={`note-${r.id}`}>Note to the resident</label>
+              <input id={`note-${r.id}`} className="input" placeholder="Required if you deny" value={note} onChange={(e) => setNote(e.target.value)} />
             </div>
-          </li>
-        ))}
-      </ul>
-    </section>
+          </div>
+          <p className="muted small">Approving refunds their card through Stripe. Either way, they see your decision in My Pickups.</p>
+          {error && <p className="alert" role="alert">{error}</p>}
+          <div className="row">
+            <button className="btn btn-dark btn-sm" disabled={busy} onClick={() => decide("approve")}>Approve refund</button>
+            <button className="btn btn-outline btn-sm" disabled={busy} onClick={() => decide("deny")}>Deny</button>
+          </div>
+        </>
+      ) : (
+        <p><b>{outcome}</b>{r.reviewNote && <span className="muted"> Your note: “{r.reviewNote}”</span>}</p>
+      )}
+    </li>
   );
 }
