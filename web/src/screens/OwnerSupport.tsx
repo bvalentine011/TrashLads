@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { shortRef, StatusBadge } from "../components/ui";
+import { money } from "../data/rules";
 import { useData, useLive } from "../data/DataContext";
-import type { SupportRequest, SupportStatus } from "../data/types";
+import type { RefundRequest, SupportRequest, SupportStatus } from "../data/types";
 
 const CATEGORY: Record<string, string> = {
   missed_pickup: "Missed pickup", billing: "Charge or refund", damage: "Damage or left behind", account: "Account", other: "Other",
@@ -11,6 +12,7 @@ const STATUS: Record<SupportStatus, string> = { open: "Open", in_progress: "In p
 export function OwnerSupport() {
   const { data } = useData();
   const all = useLive<SupportRequest[]>((cb) => data.watchSupportQueue(cb), [data]);
+  const refunds = (useLive<RefundRequest[]>((cb) => data.watchRefundQueue(cb), [data]) ?? []).filter((r) => r.status === "pending_review");
   const [tab, setTab] = useState<SupportStatus>("open");
   const list = (all ?? []).filter((r) => r.status === tab);
 
@@ -19,9 +21,11 @@ export function OwnerSupport() {
       <div className="page-head">
         <div>
           <h1 className="page-title">Support</h1>
-          <p className="page-sub">Reports from residents. Replies you add here show on their Help page.</p>
+          <p className="page-sub">Everything residents need from you. Refund requests come first; replies you add to support messages show on their Help page.</p>
         </div>
       </div>
+      {refunds.length > 0 && <RefundQueue refunds={refunds} />}
+      <h2 className="sec-title" style={{ margin: "1.5rem 0 .75rem" }}>Support messages</h2>
       <div className="tabs" role="tablist" aria-label="Support status">
         {(Object.keys(STATUS) as SupportStatus[]).map((s) => (
           <button key={s} role="tab" aria-selected={tab === s} className="tab" onClick={() => setTab(s)}>
@@ -57,7 +61,10 @@ function SupportItem({ r }: { r: SupportRequest }) {
   return (
     <li className="card pad" style={{ display: "grid", gap: ".75rem" }}>
       <div className="split">
-        <b>{CATEGORY[r.category]}{r.bookingId ? `, ${shortRef(r.bookingId)}` : ""}</b>
+        <span className="row" style={{ gap: ".5rem" }}>
+          <span className="badge">Support</span>
+          <b>{CATEGORY[r.category]}{r.bookingId ? `, ${shortRef(r.bookingId)}` : ""}</b>
+        </span>
         <StatusBadge status={r.status} label={STATUS[r.status]} />
       </div>
       <p>{r.message}</p>
@@ -75,5 +82,55 @@ function SupportItem({ r }: { r: SupportRequest }) {
         {r.status === "resolved" && <button className="btn btn-outline btn-sm" disabled={busy} onClick={() => set("open")}>Reopen</button>}
       </div>
     </li>
+  );
+}
+
+function RefundQueue({ refunds }: { refunds: RefundRequest[] }) {
+  const { data } = useData();
+  const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  async function decide(r: RefundRequest, decision: "approve" | "deny") {
+    setBusy(r.id);
+    setError(null);
+    try {
+      const dollars = amounts[r.id];
+      const cents = dollars ? Math.round(parseFloat(dollars) * 100) : undefined;
+      await data.ownerReviewRefund(r.id, decision, decision === "approve" ? cents : undefined, notes[r.id]);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+  return (
+    <section className="card pad refund-flag" aria-labelledby="rq-h">
+      <h2 id="rq-h" className="sec-title">Refund requests <span className="badge refund" style={{ marginLeft: ".4rem" }}>{refunds.length}</span></h2>
+      <p className="muted small">Approve to refund the card through Stripe, or deny with a note. The resident sees your decision in My Pickups.</p>
+      {error && <p className="alert" role="alert" style={{ marginTop: ".75rem" }}>{error}</p>}
+      <ul className="queue" style={{ marginTop: "1rem" }}>
+        {refunds.map((r) => (
+          <li key={r.id} style={{ borderTop: "1px solid var(--line-soft)", paddingTop: "1rem", display: "grid", gap: ".6rem" }}>
+            <div className="split"><span className="row" style={{ gap: ".5rem" }}><span className="badge refund">Refund request</span><b>{shortRef(r.bookingId)}</b></span><span className="muted small">Up to {money(r.requestedCents)}, {new Date(r.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span></div>
+            <p>“{r.reason}”</p>
+            <div className="grid2">
+              <div className="field">
+                <label htmlFor={`amt-${r.id}`}>Refund amount ($)</label>
+                <input id={`amt-${r.id}`} className="input num" inputMode="decimal" placeholder={(r.requestedCents / 100).toFixed(2)} value={amounts[r.id] ?? ""} onChange={(e) => setAmounts({ ...amounts, [r.id]: e.target.value })} />
+              </div>
+              <div className="field">
+                <label htmlFor={`note-${r.id}`}>Note to the resident</label>
+                <input id={`note-${r.id}`} className="input" placeholder="Required if you deny" value={notes[r.id] ?? ""} onChange={(e) => setNotes({ ...notes, [r.id]: e.target.value })} />
+              </div>
+            </div>
+            <div className="row">
+              <button className="btn btn-dark btn-sm" disabled={busy === r.id} onClick={() => decide(r, "approve")}>Approve refund</button>
+              <button className="btn btn-outline btn-sm" disabled={busy === r.id} onClick={() => decide(r, "deny")}>Deny</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { PickupPhoto } from "../components/PickupPhoto";
 import { compressPhoto } from "../data/photo";
 import { Dialog, Load, Plate, shortRef, StatusBadge } from "../components/ui";
@@ -129,7 +130,12 @@ export function Owner() {
         </div>
       </section>
 
-      {pendingRefunds.length > 0 && <RefundQueue refunds={pendingRefunds} />}
+      {pendingRefunds.length > 0 && (
+        <Link to="/owner/support" className="card pad refund-flag" style={{ display: "block" }}>
+          <span className="badge refund">Refund request</span>{" "}
+          <b>{pendingRefunds.length === 1 ? "1 refund request is" : `${pendingRefunds.length} refund requests are`} waiting in Support.</b>
+        </Link>
+      )}
 
       {routeGroups.size === 0 ? (
         <div className="card empty"><p>No pickups this night</p><p>Bookings appear here as soon as they're paid.</p></div>
@@ -198,55 +204,6 @@ export function Owner() {
       <MissedDialog booking={missing} onClose={() => setMissing(null)} />
       <CompleteDialog booking={completing} onClose={() => setCompleting(null)} />
     </div>
-  );
-}
-
-function RefundQueue({ refunds }: { refunds: RefundRequest[] }) {
-  const { data } = useData();
-  const [amounts, setAmounts] = useState<Record<string, string>>({});
-  const [notes, setNotes] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  async function decide(r: RefundRequest, decision: "approve" | "deny") {
-    setBusy(r.id);
-    setError(null);
-    try {
-      const dollars = amounts[r.id];
-      const cents = dollars ? Math.round(parseFloat(dollars) * 100) : undefined;
-      await data.ownerReviewRefund(r.id, decision, decision === "approve" ? cents : undefined, notes[r.id]);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(null);
-    }
-  }
-  return (
-    <section className="card pad" aria-labelledby="rq-h">
-      <h2 id="rq-h" className="sec-title">Refund requests to review <span className="badge open" style={{ marginLeft: ".4rem" }}>{refunds.length}</span></h2>
-      {error && <p className="alert" role="alert" style={{ marginTop: ".75rem" }}>{error}</p>}
-      <ul className="queue" style={{ marginTop: "1rem" }}>
-        {refunds.map((r) => (
-          <li key={r.id} style={{ borderTop: "1px solid var(--line-soft)", paddingTop: "1rem", display: "grid", gap: ".6rem" }}>
-            <div className="split"><b>{shortRef(r.bookingId)}</b><span className="muted small">Up to {money(r.requestedCents)}</span></div>
-            <p>“{r.reason}”</p>
-            <div className="grid2">
-              <div className="field">
-                <label htmlFor={`amt-${r.id}`}>Refund amount ($)</label>
-                <input id={`amt-${r.id}`} className="input num" inputMode="decimal" placeholder={(r.requestedCents / 100).toFixed(2)} value={amounts[r.id] ?? ""} onChange={(e) => setAmounts({ ...amounts, [r.id]: e.target.value })} />
-              </div>
-              <div className="field">
-                <label htmlFor={`note-${r.id}`}>Note to the resident</label>
-                <input id={`note-${r.id}`} className="input" placeholder="Required if you deny" value={notes[r.id] ?? ""} onChange={(e) => setNotes({ ...notes, [r.id]: e.target.value })} />
-              </div>
-            </div>
-            <div className="row">
-              <button className="btn btn-dark btn-sm" disabled={busy === r.id} onClick={() => decide(r, "approve")}>Approve refund</button>
-              <button className="btn btn-outline btn-sm" disabled={busy === r.id} onClick={() => decide(r, "deny")}>Deny</button>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 

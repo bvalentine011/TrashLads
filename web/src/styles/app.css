@@ -107,6 +107,8 @@ textarea.input { min-height: 96px; resize: vertical; }
 .badge.completed { background: rgb(62 142 90 / .16); color: #23603a; }
 .badge.missed, .badge.payment_failed { background: rgb(180 35 24 / .1); color: var(--danger); }
 .badge.pending_payment, .badge.pending_review, .badge.open { background: rgb(245 196 81 / .35); }
+.badge.refund { background: var(--hivis); color: var(--forest); }
+.refund-flag { border: 2px solid var(--hivis); background: #FFF6EE; color: inherit; text-decoration: none; }
 .badge.canceled, .badge.expired, .badge.denied, .badge.resolved { background: var(--tint); color: var(--moss); }
 
 /* ---------- hero + timeline ---------- */
