@@ -83,7 +83,7 @@ export const EMAIL = {
    * Where replies go. Leave empty to send replies to the "from" address, which only works
    * once that mailbox exists. Set this to the business inbox you actually read.
    */
-  replyTo: "",
+  replyTo: "hello@trashlads.com",
 } as const;
 
 export const OWNER_ALERTS = {
