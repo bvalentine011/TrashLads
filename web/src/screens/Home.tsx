@@ -27,6 +27,14 @@ export function Home() {
         <Timeline animate windowCaption="We pick up, weeknights" />
       </section>
 
+      <section className="mission" aria-labelledby="mission-h">
+        <h2 id="mission-h" className="sec-title">Our mission</h2>
+        <p>
+          Whether you're busy, a senior, living with a disability, or just want to skip the dark walk to the dumpster,
+          Trash Lads has you covered. We give you time back and handle the rest.
+        </p>
+      </section>
+
       <section aria-labelledby="price-h">
         <h2 id="price-h" className="sec-title" style={{ marginBottom: ".75rem" }}>Pricing</h2>
         <div className="strip">

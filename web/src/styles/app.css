@@ -402,3 +402,8 @@ dialog::backdrop { background: rgb(16 42 38 / .55); }
 .bagopt[aria-checked="true"] { --bag-fill: #5E8F6E; }
 .loadicons .ic-box:only-child { width: 56px; height: 32px; }
 .loadicons.sm .ic-box:only-child { width: 40px; height: 23px; }
+
+/* Home: mission statement */
+.mission { background: #fff; border: 1px solid var(--line); border-left: 6px solid var(--moss); border-radius: var(--r-card, 14px); padding: 1.25rem 1.4rem; }
+.mission .sec-title { margin-bottom: .4rem; }
+.mission p { font-size: 1.12rem; line-height: 1.55; max-width: 62ch; color: var(--forest); }
