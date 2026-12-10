@@ -27,7 +27,7 @@ Payments run in **Stripe test mode** only. The server refuses a live key until e
 4. **`startBookingPayment` re-checks everything on the server:**
    - the account terms and service terms versions, and the placement rules
    - that the community exists, is approved and is enabled
-   - the date: weeknight, not a holiday, within 3 weeks, and same-day only before 8 PM Eastern
+   - the date: weeknight, not a holiday, within 3 weeks, and same-day only before 10 PM Eastern
    - 1 to 3 bags, the unit format, the phone number and the email
    - the night's capacity (300 stops, 900 bags) and one booking per account, unit and night, checked in a single Firestore transaction
    - the price, computed by the server, which ignores any price the client sends

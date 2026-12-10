@@ -28,8 +28,8 @@ export const SCHEDULE = {
   /** Pickup window shown to residents. Minutes after midnight, Eastern. */
   windowStartMinutes: 18 * 60,
   windowEndMinutes: 23 * 60,
-  /** Same-day bookings close at 8 PM Eastern. */
-  sameDayCutoffMinutes: 20 * 60,
+  /** Same-day bookings close at 10 PM Eastern. */
+  sameDayCutoffMinutes: 22 * 60,
   /** Residents can cancel for a full refund until 5 PM Eastern on the pickup date. */
   customerCancelCutoffMinutes: 17 * 60,
   /** How far ahead residents can book. */

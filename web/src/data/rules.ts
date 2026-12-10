@@ -16,7 +16,7 @@ export const SCHEDULE = {
   windowStartMinutes: 18 * 60,
   windowEndMinutes: 23 * 60,
   defaultPlacementStartMinutes: 17 * 60,
-  sameDayCutoffMinutes: 20 * 60,
+  sameDayCutoffMinutes: 22 * 60,
   cancelCutoffMinutes: 17 * 60,
   bookingHorizonDays: 21,
   closedDates: ["2026-11-26", "2026-11-27", "2026-12-24", "2026-12-25", "2027-01-01"] as readonly string[],

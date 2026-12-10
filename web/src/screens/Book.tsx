@@ -101,7 +101,7 @@ export function Book() {
       <div className="page-head">
         <div>
           <h1 className="page-title">Book a pickup</h1>
-          <p className="page-sub">Weeknights, 6 to 11 PM. Same-day booking closes at 8 PM.</p>
+          <p className="page-sub">Weeknights, 6 to 11 PM. Same-day booking closes at {clock(SCHEDULE.sameDayCutoffMinutes)}.</p>
         </div>
       </div>
       {flash && <p className="alert" role="alert" style={{ marginBottom: "1rem" }}>{flash}</p>}

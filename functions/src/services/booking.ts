@@ -48,7 +48,7 @@ export const DATE_MESSAGES: Record<ServiceDateProblem, string> = {
   weekend: "Trash Lads picks up Monday to Friday only.",
   closed: "There's no service that night. Choose another night.",
   "too-far": "You can book up to 3 weeks ahead.",
-  "same-day-closed": "Same-day booking closes at 8 PM. Choose a later night.",
+  "same-day-closed": "Same-day booking closes at 10 PM. Choose a later night.",
 };
 
 const UNIT_RE = /^[A-Za-z0-9][A-Za-z0-9 -]{0,15}$/;

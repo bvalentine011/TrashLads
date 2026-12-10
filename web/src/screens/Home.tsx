@@ -6,7 +6,7 @@ import { useData } from "../data/DataContext";
 import type { Property, Review } from "../data/types";
 
 const STEPS = [
-  { t: "Book by 8 PM", b: "Pick your community, unit, bags and a weeknight. Same-day booking closes at 8 PM." },
+  { t: `Book by ${clock(SCHEDULE.sameDayCutoffMinutes)}`, b: `Pick your community, unit, bags and a weeknight. Same-day booking closes at ${clock(SCHEDULE.sameDayCutoffMinutes)}.` },
   { t: "Pay when you book", b: "Card, Apple Pay or Google Pay. Your pickup is confirmed as soon as payment goes through." },
   { t: "Bags out by 6 PM", b: "Tie them and set them right outside your door, no earlier than 5 PM." },
   { t: "We take them down", b: "Between 6 and 11 PM, a Trash Lad carries them to your community's dumpster." },

@@ -63,9 +63,10 @@ describe("I'm in the area", () => {
     expect(r).toMatchObject({ textsSent: 0, textsWanted: 1, textsReady: false });
   });
 
-  it("only says 'book by 8 PM' while tonight can still be booked", () => {
-    expect(nearbyMessage("Cassia Lane", MON_6PM).body).toContain("Book by 8 PM");
-    expect(nearbyMessage("Cassia Lane", new Date("2026-11-24T01:30:00Z")).body).toContain("next pickup"); // 8:30 PM
+  it("only says 'book by 10 PM' while tonight can still be booked", () => {
+    expect(nearbyMessage("Cassia Lane", MON_6PM).body).toContain("Book by 10 PM");
+    expect(nearbyMessage("Cassia Lane", new Date("2026-11-24T01:30:00Z")).body).toContain("Book by 10 PM"); // 8:30 PM
+    expect(nearbyMessage("Cassia Lane", new Date("2026-11-24T03:30:00Z")).body).toContain("next pickup"); // 10:30 PM
     expect(nearbyMessage("Cassia Lane", new Date("2026-11-28T23:00:00Z")).body).toContain("next pickup"); // Saturday
   });
 

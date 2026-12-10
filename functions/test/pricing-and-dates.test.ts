@@ -20,9 +20,12 @@ describe("service dates (Eastern time)", () => {
     expect(easternNow(new Date("2026-11-24T01:30:00Z"))).toEqual({ date: "2026-11-23", minutes: 20 * 60 + 30 });
   });
   it("accepts a future weeknight", () => expect(serviceDateProblem("2026-11-24", monNoon)).toBeNull());
-  it("accepts today before 8 PM", () => expect(serviceDateProblem("2026-11-23", monNoon)).toBeNull());
-  it("closes same-day booking at 8 PM Eastern", () => {
-    expect(serviceDateProblem("2026-11-23", new Date("2026-11-24T01:00:00Z"))).toBe("same-day-closed");
+  it("accepts today before 10 PM", () => {
+    expect(serviceDateProblem("2026-11-23", monNoon)).toBeNull();
+    expect(serviceDateProblem("2026-11-23", new Date("2026-11-24T02:59:00Z"))).toBeNull(); // 9:59 PM
+  });
+  it("closes same-day booking at 10 PM Eastern", () => {
+    expect(serviceDateProblem("2026-11-23", new Date("2026-11-24T03:00:00Z"))).toBe("same-day-closed");
   });
   it("rejects past dates, weekends, holidays and dates too far ahead", () => {
     expect(serviceDateProblem("2026-11-20", monNoon)).toBe("past");

@@ -1,4 +1,5 @@
-import { SITE } from "../config";
+import { SCHEDULE, SITE } from "../config";
+import { clock } from "../emails/templates";
 import { AppError } from "../domain/errors";
 import { easternNow, serviceDateProblem } from "../dates";
 import type { Caller } from "./context";
@@ -36,15 +37,15 @@ export interface NearbyDeps {
 }
 
 export function nearbyMessage(community: string, now: Date): NearbyMessage {
-  // "Book by 8 PM" only while tonight can still be booked.
+  // "Book by 10 PM" only while tonight can still be booked.
   const canBookTonight = serviceDateProblem(easternNow(now).date, now) === null;
   const link = `${SITE.url}/book`;
   const title = `Trash Lads is at ${community}`;
   const body = canBookTonight
-    ? `Your Trash Lad is here tonight. Need a pickup? Book by 8 PM.`
+    ? `Your Trash Lad is here tonight. Need a pickup? Book by ${clock(SCHEDULE.sameDayCutoffMinutes)}.`
     : `Your Trash Lad is here tonight. Book your next pickup anytime.`;
   const sms = canBookTonight
-    ? `Trash Lads: Your Trash Lad is at ${community} tonight. Need a pickup? Book by 8 PM at ${link.replace("https://", "")}. Reply STOP to opt out.`
+    ? `Trash Lads: Your Trash Lad is at ${community} tonight. Need a pickup? Book by ${clock(SCHEDULE.sameDayCutoffMinutes)} at ${link.replace("https://", "")}. Reply STOP to opt out.`
     : `Trash Lads: Your Trash Lad is at ${community} tonight. Book your next pickup at ${link.replace("https://", "")}. Reply STOP to opt out.`;
   return { title, body, link, sms };
 }
