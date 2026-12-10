@@ -152,7 +152,7 @@ export function Book() {
                   ))}
                 </div>
               </div>
-              <p className="muted small">Standard kitchen bags, tied, up to about 30 lb each. Boxes must be flattened and stacked, up to {PRICING.maxBoxes}: {money(PRICING.baseFeeCents)} on their own, or {money(PRICING.boxAddOnCents)} more with bags.</p>
+              <p className="muted small">Standard kitchen bags, tied, up to about 30 lb each. Boxes must be flattened and stacked, up to {PRICING.maxBoxes}: {money(PRICING.boxAddOnCents)}, just like a bag ({money(totalFor(0, true))} on their own).</p>
             </div>
           </section>
 
@@ -230,7 +230,7 @@ export function Book() {
             <div className="sum-row"><span>Community</span><b>{property?.name ?? "Not chosen"}</b></div>
             <div className="sum-row"><span>Pickup fee</span><span>{money(PRICING.baseFeeCents)}</span></div>
             {f.bagCount > 0 && <div className="sum-row"><span>{f.bagCount} bag{f.bagCount > 1 ? "s" : ""} × {money(PRICING.perBagCents)}</span><span>{money(PRICING.perBagCents * f.bagCount)}</span></div>}
-            {f.boxes && <div className="sum-row"><span>Flattened boxes (up to {PRICING.maxBoxes})</span><span>{f.bagCount > 0 ? money(PRICING.boxAddOnCents) : "Included"}</span></div>}
+            {f.boxes && <div className="sum-row"><span>Flattened boxes (up to {PRICING.maxBoxes})</span><span>{money(PRICING.boxAddOnCents)}</span></div>}
             <div className="sum-row sum-total"><span>Total</span><span>{money(totalFor(f.bagCount, f.boxes))}</span></div>
           </div>
           <button className="btn btn-primary btn-lg" style={{ width: "100%", marginTop: "1rem" }}>Review and pay</button>

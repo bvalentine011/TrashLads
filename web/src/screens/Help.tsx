@@ -18,7 +18,7 @@ const FAQ = [
   { q: "When will my bags be taken?", a: `Any time between ${clock(SCHEDULE.windowStartMinutes)} and ${clock(SCHEDULE.windowEndMinutes)}. There's no exact arrival time.` },
   { q: "How do I cancel?", a: `In My Pickups, before ${clock(SCHEDULE.cancelCutoffMinutes)} on the pickup date. You get a full refund to your card.` },
   { q: "What if something went wrong?", a: "Report it below, or request a refund from the pickup in My Pickups. The owner reviews every request." },
-  { q: "Do you take cardboard boxes?", a: `Yes, up to ${PRICING.maxBoxes} flattened cardboard boxes, stacked by your door. On their own they're ${money(PRICING.baseFeeCents)}, or add them to a trash pickup for ${money(PRICING.boxAddOnCents)} more. Choose them when you book.` },
+  { q: "Do you take cardboard boxes?", a: `Yes, up to ${PRICING.maxBoxes} flattened cardboard boxes, stacked by your door. They add ${money(PRICING.boxAddOnCents)}, just like a bag, so boxes on their own are ${money(PRICING.baseFeeCents + PRICING.boxAddOnCents)}. Choose them when you book.` },
   { q: "What can't you take?", a: "Loose trash, boxes that aren't flattened, furniture, liquids, hazardous waste or bags over about 30 lb." },
 ];
 

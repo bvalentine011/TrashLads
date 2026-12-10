@@ -7,7 +7,7 @@ export const PRICING = {
   baseFeeCents: 500,
   perBagCents: 300,
   allowedBagCounts: [1, 2, 3] as const,
-  /** Up to 10 flattened cardboard boxes: $5 on their own (the pickup fee), or +$3 added to a trash pickup. */
+  /** Up to 10 flattened cardboard boxes: +$3, like a bag. Boxes alone are $8 ($5 pickup fee + $3). */
   maxBoxes: 10,
   boxAddOnCents: 300,
   /**
@@ -51,13 +51,14 @@ export const TERMS = {
    * 1.2: adds flattened cardboard boxes (at a glance, Sections 14 and 15); effective Dec 3, 2026.
    * 1.3: same-day request cutoff 10 PM instead of 8 PM (Section 6); effective Dec 10, 2026.
    * 1.4: pickup fee $5 instead of $8 (bags still $3; boxes alone $5); effective Dec 10, 2026.
+   * 1.5: flattened boxes always add $3, like a bag (boxes alone $8); effective Dec 10, 2026.
    * After a material change: add the new version (keep the old text in web/src/screens/Terms.tsx),
    * bump these, and customers must accept again before their next booking.
    */
-  documentVersion: "1.4",
+  documentVersion: "1.5",
   effectiveDate: "2026-12-10",
-  registrationTermsVersion: "1.4",
-  serviceTermsVersion: "1.4",
+  registrationTermsVersion: "1.5",
+  serviceTermsVersion: "1.5",
   savedCardConsentVersion: "2026-11-01",
   savedCardConsentText:
     "Save this card to my Trash Lad account so I can use it for future bookings. " +

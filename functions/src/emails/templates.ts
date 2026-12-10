@@ -120,7 +120,7 @@ export function welcomeEmail(input: { name?: string }): EmailContent {
     `<h1 style="margin:0 0 12px;font-size:26px;line-height:1.2;color:${C.forest};">Welcome to Trash Lads, ${escapeHtml(who)}.</h1>
 <p style="margin:0 0 22px;">Your account is ready. No more late-night trips to the dumpster: book a pickup and we'll grab your bags right from your door.</p>
 <table role="presentation" cellpadding="0" cellspacing="0" width="100%">${stepRows}</table>
-<p style="margin:4px 0 0;color:${C.muted};">Pickups are ${money(PRICING.baseFeeCents)} plus ${money(PRICING.perBagCents)} per bag, up to ${Math.max(...PRICING.allowedBagCounts)} bags. Up to 10 flattened cardboard boxes are ${money(PRICING.baseFeeCents)} on their own, or ${money(PRICING.boxAddOnCents)} more with your bags.</p>
+<p style="margin:4px 0 0;color:${C.muted};">Pickups are ${money(PRICING.baseFeeCents)} plus ${money(PRICING.perBagCents)} per bag, up to ${Math.max(...PRICING.allowedBagCounts)} bags. Up to 10 flattened cardboard boxes add ${money(PRICING.boxAddOnCents)}, just like a bag.</p>
 ${button("Book your first pickup", `${SITE.url}/book`)}
 <p style="margin:18px 0 0;color:${C.muted};font-size:14px;">Questions? ${EMAIL.replyTo ? "Just reply to this email or visit" : "Visit"} our <a href="${SITE.url}/help" style="color:${C.moss};">help page</a>.</p>`,
   );
@@ -132,7 +132,7 @@ ${button("Book your first pickup", `${SITE.url}/book`)}
     "",
     ...steps.map(([t, l], i) => `${i + 1}. ${t}: ${l}`),
     "",
-    `Pickups are ${money(PRICING.baseFeeCents)} plus ${money(PRICING.perBagCents)} per bag, up to ${Math.max(...PRICING.allowedBagCounts)} bags. Up to 10 flattened cardboard boxes are ${money(PRICING.baseFeeCents)} on their own, or ${money(PRICING.boxAddOnCents)} more with your bags.`,
+    `Pickups are ${money(PRICING.baseFeeCents)} plus ${money(PRICING.perBagCents)} per bag, up to ${Math.max(...PRICING.allowedBagCounts)} bags. Up to 10 flattened cardboard boxes add ${money(PRICING.boxAddOnCents)}, just like a bag.`,
     "",
     `Book your first pickup: ${SITE.url}/book`,
     `Help: ${SITE.url}/help`,

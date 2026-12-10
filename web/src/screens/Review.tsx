@@ -58,7 +58,7 @@ export function Review() {
           <section className="order" aria-label="Order summary">
             <div className="sum-row"><span>Pickup fee</span><span>{money(PRICING.baseFeeCents)}</span></div>
             {draft.bagCount > 0 && <div className="sum-row"><span>{draft.bagCount} bag{draft.bagCount > 1 ? "s" : ""} × {money(PRICING.perBagCents)}</span><span>{money(PRICING.perBagCents * draft.bagCount)}</span></div>}
-            {draft.boxes && <div className="sum-row"><span>Flattened boxes (up to {PRICING.maxBoxes})</span><span>{draft.bagCount > 0 ? money(PRICING.boxAddOnCents) : "Included"}</span></div>}
+            {draft.boxes && <div className="sum-row"><span>Flattened boxes (up to {PRICING.maxBoxes})</span><span>{money(PRICING.boxAddOnCents)}</span></div>}
             {applied && (
               <div className="sum-row sum-discount"><span>Discount ({applied.code})</span><span>-{money(applied.price.discountCents ?? 0)}</span></div>
             )}

@@ -4,7 +4,7 @@ import { useData } from "../data/DataContext";
 import { DEMO_ACCOUNTS } from "../data/demoSource";
 import { TERMS } from "../data/rules";
 import { Dialog } from "../components/ui";
-import { TermsV1_4 } from "./Terms";
+import { TermsV1_5 } from "./Terms";
 import { PRIVACY, PrivacyPolicy } from "./Privacy";
 
 function friendly(err: unknown): string {
@@ -158,7 +158,7 @@ export function SignIn() {
           <button type="button" role="tab" aria-selected={doc === "privacy"} className="tab" onClick={() => setDoc("privacy")}>Privacy Policy</button>
         </div>
         <div className="legal-scroll" tabIndex={0} aria-label={doc === "terms" ? "Terms and Conditions" : "Privacy Policy"} key={doc}>
-          {doc === "terms" ? <TermsV1_4 /> : <PrivacyPolicy />}
+          {doc === "terms" ? <TermsV1_5 /> : <PrivacyPolicy />}
         </div>
         <div className="stack" style={{ gap: ".6rem" }}>
           <label className="check">

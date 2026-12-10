@@ -33,7 +33,7 @@ export function isAllowedBagCount(n: unknown): n is 1 | 2 | 3 {
 
 /**
  * $5 pickup fee + $3 per bag: 1 bag = $8, 2 = $11, 3 = $14.
- * Flattened cardboard boxes (up to 10): $5 on their own, or +$3 with bags (1 bag + boxes = $11).
+ * Flattened cardboard boxes (up to 10): +$3, like a bag. Boxes alone = $8, 1 bag + boxes = $11.
  * Before any tax and discount.
  */
 export function priceFor(bagCount: number, discount?: DiscountTerms, boxes = false): PriceBreakdown {
@@ -41,7 +41,7 @@ export function priceFor(bagCount: number, discount?: DiscountTerms, boxes = fal
     throw new AppError("invalid-argument", boxes ? "Choose 0 to 3 bags with your boxes." : "Choose 1, 2 or 3 bags, or add boxes.");
   }
   const bagSubtotalCents = PRICING.perBagCents * bagCount;
-  const boxCents = boxes && bagCount > 0 ? PRICING.boxAddOnCents : 0;
+  const boxCents = boxes ? PRICING.boxAddOnCents : 0;
   const subtotalCents = PRICING.baseFeeCents + bagSubtotalCents + boxCents;
   let discountCents = 0;
   if (discount) {

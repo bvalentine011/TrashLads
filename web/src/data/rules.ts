@@ -7,7 +7,7 @@ export const PRICING = {
   baseFeeCents: 500,
   perBagCents: 300,
   bagCounts: [1, 2, 3] as const,
-  /** Up to 10 flattened cardboard boxes: $5 on their own (the pickup fee), +$3 added to bags. */
+  /** Up to 10 flattened cardboard boxes: +$3, like a bag. Boxes alone are $8 ($5 pickup fee + $3). */
   boxAddOnCents: 300,
   maxBoxes: 10,
 };
@@ -24,15 +24,15 @@ export const SCHEDULE = {
 };
 /** The Trash Lads Terms and Conditions. Keep in step with TERMS in functions/src/config.ts. */
 export const TERMS = {
-  registrationTermsVersion: "1.4",
-  documentVersion: "1.4",
+  registrationTermsVersion: "1.5",
+  documentVersion: "1.5",
   effectiveDate: "December 10, 2026",
   /** Exact checkbox wording; the server stores the same text with each acceptance. */
   registrationStatement: "I have read and agree to the Trash Lads Terms and Conditions.",
   checkoutStatement: "I agree to the applicable Trash Lads service terms, cancellation policy, and refund policy.",
 };
 
-export const boxCentsFor = (bags: number, boxes?: boolean) => (boxes && bags > 0 ? PRICING.boxAddOnCents : 0);
+export const boxCentsFor = (_bags: number, boxes?: boolean) => (boxes ? PRICING.boxAddOnCents : 0);
 export const totalFor = (bags: number, boxes?: boolean) => PRICING.baseFeeCents + PRICING.perBagCents * bags + boxCentsFor(bags, boxes);
 
 /** "2 bags", "1 bag + boxes", "Boxes only" */

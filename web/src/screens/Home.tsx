@@ -47,7 +47,7 @@ export function Home() {
               <Load bags={0} boxes />
               <span>
                 <b>Flattened boxes</b>
-                <small className="muted" style={{ display: "block", fontWeight: 600 }}>Up to {PRICING.maxBoxes}, or +{money(PRICING.boxAddOnCents)} with bags</small>
+                <small className="muted" style={{ display: "block", fontWeight: 600 }}>Up to {PRICING.maxBoxes}, +{money(PRICING.boxAddOnCents)} with bags</small>
               </span>
             </span>
             <span className="price">{money(totalFor(0, true))}</span>
@@ -58,7 +58,7 @@ export function Home() {
           <ul>
             <li>Every pickup has a <b>{money(PRICING.baseFeeCents)} base fee</b>.</li>
             <li>Each bag adds <b>{money(PRICING.perBagCents)}</b>, up to 3 bags.</li>
-            <li>Up to {PRICING.maxBoxes} flattened boxes cost <b>{money(totalFor(0, true))}</b> on their own, or just <b>{money(PRICING.boxAddOnCents)} more</b> when you're also putting out bags.</li>
+            <li>Up to {PRICING.maxBoxes} flattened boxes add <b>{money(PRICING.boxAddOnCents)}</b>, just like a bag. On their own they're <b>{money(totalFor(0, true))}</b>.</li>
             <li>Cancel before 5 PM on your pickup night for a full refund.</li>
           </ul>
         </div>

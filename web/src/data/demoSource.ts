@@ -30,7 +30,7 @@ function price(bags: number, d?: DiscountCode, boxes = false) {
   if (d) off = Math.min(d.percentOff ? Math.round((subtotal * d.percentOff) / 100) : (d.amountOffCents ?? 0), subtotal - 50);
   return {
     currency: "usd", bagCount: bags, baseFeeCents: PRICING.baseFeeCents, perBagCents: PRICING.perBagCents, bagSubtotalCents,
-    ...(boxes ? { boxes: true, boxCents: bags > 0 ? PRICING.boxAddOnCents : 0 } : {}), subtotalCents: subtotal,
+    ...(boxes ? { boxes: true, boxCents: PRICING.boxAddOnCents } : {}), subtotalCents: subtotal,
     ...(d && off > 0 ? { discountCode: d.code, discountCents: off } : {}),
     taxCents: 0, totalCents: subtotal - off,
   };
