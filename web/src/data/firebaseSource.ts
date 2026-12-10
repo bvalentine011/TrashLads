@@ -313,7 +313,7 @@ export function createFirebaseSource(): DataSource {
     },
 
     async submitReview(bookingId, rating, comment) {
-      await call("reviewMyPickup", { bookingId, rating, comment });
+      await call("reviewMyPickup", { bookingId: bookingId ?? "", rating, comment });
     },
 
     watchReviews(cb) {

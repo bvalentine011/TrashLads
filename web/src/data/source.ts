@@ -90,8 +90,8 @@ export interface DataSource {
   listPublicReviews(): Promise<import("./types").Review[]>;
   /** The signed-in customer's own reviews. */
   watchMyReviews(cb: (r: import("./types").Review[]) => void): Unsubscribe;
-  /** Rate a completed pickup 1–5 stars, with an optional comment. Waits for the owner's approval. */
-  submitReview(bookingId: string, rating: number, comment: string): Promise<void>;
+  /** Rate a completed pickup (bookingId) or leave a general review (null): 1–5 stars, optional comment. Waits for the owner's approval. */
+  submitReview(bookingId: string | null, rating: number, comment: string): Promise<void>;
   /** Owner: every review, newest first. */
   watchReviews(cb: (r: import("./types").Review[]) => void): Unsubscribe;
   /** Owner: show a review on the website, or hide it. */

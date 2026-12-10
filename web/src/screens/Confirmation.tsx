@@ -78,8 +78,9 @@ export function Confirmation() {
         <h2 id="rem-h" className="sec-title">What we'll email you</h2>
         <ol className="reminders">
           <li><p className="k">Now</p><p>Your confirmation and receipt, with your reference, {ref}.</p></li>
-          <li><p className="k">After pickup</p><p>A note with a photo once your bags are taken down.</p></li>
+          <li><p className="k">After pickup</p><p>A note with a photo once your bags are taken down, and a link to rate the pickup.</p></li>
         </ol>
+        <p className="small" style={{ marginTop: ".75rem" }}>Enjoying Trash Lads so far? <Link to="/help#review">Leave a review</Link>.</p>
       </section>
 
       <div className="row" style={{ marginTop: ".5rem" }}>

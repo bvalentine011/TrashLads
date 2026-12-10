@@ -166,7 +166,9 @@ export interface DiscountCode {
 /** A customer's review of a completed pickup (id = booking id). Approved ones show on the Home page. */
 export type ReviewStatus = "pending" | "approved" | "hidden";
 export interface Review {
+  /** Booking id, or "general-<uid>" for a general review from the Help page. */
   id: string;
+  /** "" for a general review. */
   bookingId: string;
   uid: string;
   propertyId: string;

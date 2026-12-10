@@ -53,4 +53,13 @@ describe("reviews", () => {
     expect(edited.status).toBe("pending");
     expect(store.reviews.get("bk_c")!.createdAt).toBe(edited.createdAt);
   });
+
+  it("takes one general review per account, no pickup needed", async () => {
+    const { ctx, store } = setup();
+    const me = addUser(store, "u_gen", true);
+    const r = await submitReview(ctx, me, { rating: 5, comment: "Great idea for our building" });
+    expect(r).toMatchObject({ id: "general-u_gen", bookingId: "", propertyId: "", status: "pending" });
+    await submitReview(ctx, me, { bookingId: "", rating: 4 });
+    expect([...store.reviews.values()].filter((x) => x.uid === "u_gen")).toHaveLength(1);
+  });
 });

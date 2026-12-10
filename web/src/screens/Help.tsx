@@ -1,9 +1,9 @@
-import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
-import { shortRef, StatusBadge } from "../components/ui";
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { shortRef, StarPicker, Stars, StatusBadge } from "../components/ui";
 import { useData, useLive } from "../data/DataContext";
 import { clock, formatDate, SCHEDULE } from "../data/rules";
-import type { Booking, SupportCategory, SupportRequest } from "../data/types";
+import type { Booking, Review, SupportCategory, SupportRequest } from "../data/types";
 
 const CATEGORIES: { id: SupportCategory; label: string }[] = [
   { id: "missed_pickup", label: "My bags weren't picked up" },
@@ -32,6 +32,13 @@ export function Help() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash !== "#review") return;
+    // Wait for the page to settle (the app scrolls to the top on each new page).
+    const t = setTimeout(() => document.getElementById("review")?.scrollIntoView({ block: "start" }), 250);
+    return () => clearTimeout(t);
+  }, [hash]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -91,6 +98,8 @@ export function Help() {
         </ul>
       </section>
 
+      <LeaveReview />
+
       <section aria-labelledby="report-h" className="card pad">
         <h2 id="report-h" className="sec-title">Report a problem</h2>
         {!user ? (
@@ -141,5 +150,75 @@ export function Help() {
         </section>
       )}
     </div>
+  );
+}
+
+/** A general review: any signed-in customer, with or without a pickup. One per account; editing sends it back for approval. */
+function LeaveReview() {
+  const { data, user } = useData();
+  const mine = useLive<Review[]>((cb) => (user ? data.watchMyReviews(cb) : () => () => {}), [data, user?.uid]);
+  const existing = (mine ?? []).find((r) => !r.bookingId);
+  const [stars, setStars] = useState(0);
+  const [comment, setComment] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
+
+  function startEdit() {
+    setStars(existing?.rating ?? 0);
+    setComment(existing?.comment ?? "");
+    setEditing(true);
+    setSent(false);
+  }
+  async function send(e: FormEvent) {
+    e.preventDefault();
+    if (!stars) return setError("Tap the stars to choose a rating.");
+    setBusy(true);
+    setError(null);
+    try {
+      await data.submitReview(null, stars, comment.trim());
+      setEditing(false);
+      setSent(true);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const showForm = !existing || editing;
+  return (
+    <section aria-labelledby="review-h" className="card pad" id="review">
+      <h2 id="review-h" className="sec-title">Leave a review</h2>
+      {!user ? (
+        <p style={{ marginTop: ".75rem" }}><Link to="/signin?next=/help%23review">Sign in</Link> to leave a review.</p>
+      ) : showForm ? (
+        <form onSubmit={send} className="stack" style={{ marginTop: ".75rem" }} noValidate>
+          <p className="muted small">Tell us how we're doing. After a pickup, you can also rate that pickup in My Pickups.</p>
+          <StarPicker value={stars} onChange={setStars} />
+          <div className="field">
+            <label htmlFor="gr-comment">Your review (optional)</label>
+            <textarea id="gr-comment" className="input" maxLength={600} placeholder="What do you like, or what could be better?" value={comment} onChange={(e) => setComment(e.target.value)} />
+          </div>
+          <p className="muted small">If we share it on trashlads.com, it shows your first name and last initial.</p>
+          {error && <p className="alert" role="alert">{error}</p>}
+          <div className="row">
+            <button className="btn btn-primary" disabled={busy}>{busy ? "Sending…" : existing ? "Update review" : "Send review"}</button>
+            {editing && <button type="button" className="btn btn-outline" onClick={() => setEditing(false)}>Cancel</button>}
+          </div>
+        </form>
+      ) : (
+        <div className="stack" style={{ marginTop: ".75rem", gap: ".6rem" }}>
+          {sent && <p className="note" role="status">Thanks! We'll take a look before it goes on the website.</p>}
+          <p className="row" style={{ gap: ".5rem" }}>
+            <span>Your review:</span> <Stars value={existing!.rating} size={18} />
+            <span className="muted small">{{ pending: "Waiting for approval", approved: "Shown on trashlads.com", hidden: "Not shown publicly" }[existing!.status]}</span>
+          </p>
+          {existing!.comment && <p>“{existing!.comment}”</p>}
+          <div className="row"><button type="button" className="btn btn-outline btn-sm" onClick={startEdit}>Edit review</button></div>
+        </div>
+      )}
+    </section>
   );
 }

@@ -219,7 +219,7 @@ function ReviewItem({ r, person }: { r: Review; person?: CustomerSummary }) {
         <span className="row" style={{ gap: ".5rem" }}>
           <span className="badge review">Review</span>
           <Stars value={r.rating} size={18} />
-          <b>{shortRef(r.bookingId)}</b>
+          <b>{r.bookingId ? shortRef(r.bookingId) : "General"}</b>
         </span>
         <span className="muted small">{when(r.updatedAt)}</span>
       </div>

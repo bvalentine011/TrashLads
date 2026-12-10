@@ -456,14 +456,15 @@ export function createDemoSource(): DataSource {
     async submitReview(bookingId, rating, comment) {
       const u = me();
       await wait();
-      const b = bookings.get(bookingId);
-      if (!b || b.uid !== u.uid) throw new Error("Pickup not found.");
-      if (b.status !== "completed") throw new Error("You can review a pickup once it's done.");
+      const b = bookingId ? bookings.get(bookingId) : null;
+      if (bookingId && (!b || b.uid !== u.uid)) throw new Error("Pickup not found.");
+      if (b && b.status !== "completed") throw new Error("You can review a pickup once it's done.");
+      const rid = b ? b.id : `general-${u.uid}`;
       const parts = (u.name ?? "").trim().split(/\s+/).filter(Boolean);
       const name = parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0].toUpperCase()}.` : parts[0] ?? "A Trash Lads customer";
       const now = new Date().toISOString();
-      const prev = reviews.get(bookingId);
-      reviews.set(bookingId, { id: bookingId, bookingId, uid: u.uid, propertyId: b.propertyId, displayName: name, rating: rating as Review["rating"],
+      const prev = reviews.get(rid);
+      reviews.set(rid, { id: rid, bookingId: b ? b.id : "", uid: u.uid, propertyId: b ? b.propertyId : "", displayName: name, rating: rating as Review["rating"],
         comment: comment.trim(), status: "pending", createdAt: prev?.createdAt ?? now, updatedAt: now });
       emit();
     },
