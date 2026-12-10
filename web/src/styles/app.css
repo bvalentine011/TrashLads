@@ -403,7 +403,7 @@ dialog::backdrop { background: rgb(16 42 38 / .55); }
 .loadicons .ic-box:only-child { width: 56px; height: 32px; }
 .loadicons.sm .ic-box:only-child { width: 40px; height: 23px; }
 
-/* Home: mission statement */
-.mission { background: #fff; border: 1px solid var(--line); border-left: 6px solid var(--moss); border-radius: var(--r-card, 14px); padding: 1.25rem 1.4rem; }
-.mission .sec-title { margin-bottom: .4rem; }
-.mission p { font-size: 1.12rem; line-height: 1.55; max-width: 62ch; color: var(--forest); }
+/* Home: mission statement, closing the page */
+.mission { background: var(--forest); color: var(--paper); border-radius: var(--r-panel); padding: 1.6rem 1.5rem; display: grid; gap: .9rem; justify-items: start; }
+.mission .sec-title { color: var(--hivis); font-size: 1rem; letter-spacing: .02em; }
+.mission p { font-size: 1.3rem; font-weight: 700; line-height: 1.45; max-width: 46ch; color: var(--paper); }
