@@ -24,10 +24,10 @@ describe("resident cancellation", () => {
     const { ctx, store, gateway, resident, bookingId, settle } = await paid();
     const res = await cancelBooking(ctx, resident, bookingId);
     expect(res.canceled).toBe(true);
-    expect(gateway.refunds).toEqual([expect.objectContaining({ amount: 1400 })]);
+    expect(gateway.refunds).toEqual([expect.objectContaining({ amount: 1100 })]);
     await settle();
     const b = store.bookings.get(bookingId)!;
-    expect(b).toMatchObject({ status: "canceled", amountRefundedCents: 1400, refundState: "full" });
+    expect(b).toMatchObject({ status: "canceled", amountRefundedCents: 1100, refundState: "full" });
     expect(store.refunds.get(res.refundRequestId!)!.status).toBe("refunded");
     expect(store.nights.get("2026-11-24")).toEqual({ stops: 0, bags: 0 });
   });
@@ -57,7 +57,7 @@ describe("owner-reviewed exceptions", () => {
     await expect(requestRefundException(ctx, resident, { bookingId, reason: "Asking a second time please" })).rejects.toMatchObject({ code: "already-exists" });
 
     await expect(reviewRefundRequest(ctx, resident, { refundRequestId, decision: "approve" })).rejects.toMatchObject({ code: "permission-denied" });
-    await expect(reviewRefundRequest(ctx, owner, { refundRequestId, decision: "approve", amountCents: 5000 })).rejects.toThrow(/most you can refund is \$14.00/);
+    await expect(reviewRefundRequest(ctx, owner, { refundRequestId, decision: "approve", amountCents: 5000 })).rejects.toThrow(/most you can refund is \$11.00/);
 
     await reviewRefundRequest(ctx, owner, { refundRequestId, decision: "approve", amountCents: 300, note: "One bag missed" });
     expect(gateway.refunds).toEqual([expect.objectContaining({ amount: 300 })]);
@@ -79,13 +79,13 @@ describe("owner-reviewed exceptions", () => {
   it("lets the owner refund a missed pickup directly, never beyond what was paid", async () => {
     const { ctx, store, gateway, owner, resident, bookingId, settle } = await paid();
     await expect(ownerRefund(ctx, resident, { bookingId, reason: "trying" })).rejects.toMatchObject({ code: "permission-denied" });
-    await ownerRefund(ctx, owner, { bookingId, amountCents: 1000, reason: "Crew missed the stop" });
+    await ownerRefund(ctx, owner, { bookingId, amountCents: 700, reason: "Crew missed the stop" });
     await settle();
     await expect(ownerRefund(ctx, owner, { bookingId, amountCents: 500, reason: "Again" })).rejects.toThrow(/most you can refund is \$4.00/);
     await ownerRefund(ctx, owner, { bookingId, reason: "Rest of it" });
     await settle();
-    expect(store.bookings.get(bookingId)).toMatchObject({ amountRefundedCents: 1400, refundState: "full" });
-    expect(gateway.refunds.map((r) => r.amount)).toEqual([1000, 400]);
+    expect(store.bookings.get(bookingId)).toMatchObject({ amountRefundedCents: 1100, refundState: "full" });
+    expect(gateway.refunds.map((r) => r.amount)).toEqual([700, 400]);
     expect(store.actions().filter((a) => a === "owner-refund")).toHaveLength(2);
   });
 

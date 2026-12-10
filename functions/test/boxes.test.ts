@@ -6,11 +6,11 @@ import { confirmationEmail, ownerBookingLine, pickedUpEmail, receiptEmail } from
 import { bookingRequest, event, setup } from "./fakes";
 
 describe("flattened cardboard boxes", () => {
-  it("costs $8 on its own and +$3 with bags", () => {
-    expect(priceFor(0, undefined, true)).toMatchObject({ bagCount: 0, boxes: true, boxCents: 0, totalCents: 800 });
-    expect(priceFor(1, undefined, true)).toMatchObject({ boxes: true, boxCents: 300, totalCents: 1400 });
-    expect(priceFor(3, undefined, true).totalCents).toBe(2000);
-    expect(priceFor(2).totalCents).toBe(1400);
+  it("costs $5 on its own and +$3 with bags", () => {
+    expect(priceFor(0, undefined, true)).toMatchObject({ bagCount: 0, boxes: true, boxCents: 0, totalCents: 500 });
+    expect(priceFor(1, undefined, true)).toMatchObject({ boxes: true, boxCents: 300, totalCents: 1100 });
+    expect(priceFor(3, undefined, true).totalCents).toBe(1700);
+    expect(priceFor(2).totalCents).toBe(1100);
     expect(priceFor(2).boxes).toBeUndefined();
   });
 
@@ -19,17 +19,17 @@ describe("flattened cardboard boxes", () => {
     expect(() => priceFor(4, undefined, true)).toThrow();
   });
 
-  it("works with discounts: WELCOME30 on boxes only is $5.60", () => {
-    expect(priceFor(0, { code: "WELCOME30", percentOff: 30 }, true).totalCents).toBe(560);
+  it("works with discounts: WELCOME30 on boxes only is $3.50", () => {
+    expect(priceFor(0, { code: "WELCOME30", percentOff: 30 }, true).totalCents).toBe(350);
   });
 
   it("books and charges a boxes-only pickup, counting it as a stop with no bags", async () => {
     const s = setup();
     const { bookingId, price } = await createBookingPayment(s.ctx, s.resident, { ...bookingRequest(), bagCount: 0, boxes: true });
-    expect(price.totalCents).toBe(800);
+    expect(price.totalCents).toBe(500);
     const b = s.store.bookings.get(bookingId)!;
     expect(b).toMatchObject({ bagCount: 0, boxes: true });
-    expect(s.gateway.intents.get(b.paymentIntentId!)!.amount).toBe(800);
+    expect(s.gateway.intents.get(b.paymentIntentId!)!.amount).toBe(500);
     expect(s.store.nights.get(b.serviceDate)).toEqual({ stops: 1, bags: 0 });
     s.gateway.pay(b.paymentIntentId!);
     await handleWebhookEvent(s.ctx, event("payment_intent.succeeded", { id: b.paymentIntentId! }));

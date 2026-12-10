@@ -32,7 +32,7 @@ describe("payment_intent.succeeded", () => {
     await handleWebhookEvent(ctx, event("payment_intent.succeeded", { id: piId }));
     expect(store.bookings.get(bookingId)!.status).toBe("pending_payment");
     const audit = store.auditLog.find((a) => a.action === "payment-verification-failed")!;
-    expect(audit.detail!.problems).toEqual(["amount 100 != 1400"]);
+    expect(audit.detail!.problems).toEqual(["amount 100 != 1100"]);
   });
 
   it("processes each event id once, even when Stripe delivers it again", async () => {
@@ -86,7 +86,7 @@ describe("payment_intent.succeeded", () => {
     gateway.pay(piId);
     await handleWebhookEvent(ctx, event("payment_intent.succeeded", { id: piId }));
     expect(store.bookings.get(bookingId)!.status).toBe("expired");
-    expect(gateway.refunds).toEqual([expect.objectContaining({ paymentIntentId: piId, amount: 1400 })]);
+    expect(gateway.refunds).toEqual([expect.objectContaining({ paymentIntentId: piId, amount: 1100 })]);
     // A repeat delivery reuses the same refund instead of refunding twice.
     await handleWebhookEvent(ctx, event("payment_intent.succeeded", { id: piId }));
     expect(gateway.refunds).toHaveLength(1);

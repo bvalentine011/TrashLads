@@ -32,8 +32,8 @@ export function isAllowedBagCount(n: unknown): n is 1 | 2 | 3 {
 }
 
 /**
- * $8 pickup fee + $3 per bag: 1 bag = $11, 2 = $14, 3 = $17.
- * Flattened cardboard boxes (up to 10): $8 on their own, or +$3 with bags (1 bag + boxes = $14).
+ * $5 pickup fee + $3 per bag: 1 bag = $8, 2 = $11, 3 = $14.
+ * Flattened cardboard boxes (up to 10): $5 on their own, or +$3 with bags (1 bag + boxes = $11).
  * Before any tax and discount.
  */
 export function priceFor(bagCount: number, discount?: DiscountTerms, boxes = false): PriceBreakdown {

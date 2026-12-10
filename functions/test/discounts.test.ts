@@ -23,10 +23,10 @@ async function pay(s: ReturnType<typeof setup>, bookingId: string) {
 }
 
 describe("discount pricing", () => {
-  it("takes 30% off: $11 → $7.70, $14 → $9.80, $17 → $11.90", () => {
+  it("takes 30% off: $8 → $5.60, $11 → $7.70, $14 → $9.80", () => {
     const d = { code: "WELCOME30", percentOff: 30 };
-    expect([1, 2, 3].map((n) => priceFor(n, d).totalCents)).toEqual([770, 980, 1190]);
-    expect(priceFor(2, d)).toMatchObject({ subtotalCents: 1400, discountCode: "WELCOME30", discountCents: 420, totalCents: 980 });
+    expect([1, 2, 3].map((n) => priceFor(n, d).totalCents)).toEqual([560, 770, 980]);
+    expect(priceFor(2, d)).toMatchObject({ subtotalCents: 1100, discountCode: "WELCOME30", discountCents: 330, totalCents: 770 });
   });
 
   it("never discounts below Stripe's 50-cent minimum", () => {
@@ -45,11 +45,11 @@ describe("discount codes at checkout", () => {
   it("charges the new customer the discounted total and counts the use", async () => {
     const s = withCodes();
     const preview = await previewDiscount(s.ctx, s.resident, { code: "welcome30", bagCount: 2 });
-    expect(preview.price.totalCents).toBe(980);
+    expect(preview.price.totalCents).toBe(770);
     const { bookingId, price } = await createBookingPayment(s.ctx, s.resident, { ...bookingRequest(), discountCode: "welcome30" });
-    expect(price.totalCents).toBe(980);
+    expect(price.totalCents).toBe(770);
     const pi = s.store.bookings.get(bookingId)!.paymentIntentId!;
-    expect(s.gateway.intents.get(pi)!.amount).toBe(980);
+    expect(s.gateway.intents.get(pi)!.amount).toBe(770);
     await pay(s, bookingId);
     expect(s.store.bookings.get(bookingId)!.status).toBe("confirmed");
     expect(s.store.discounts.get("WELCOME30")!.redemptions).toBe(1);
@@ -62,7 +62,7 @@ describe("discount codes at checkout", () => {
     await expect(previewDiscount(s.ctx, s.resident, { code: "WELCOME30", bagCount: 1 })).rejects.toMatchObject({ reason: "code-new-customers-only" });
 
     const b = await createBookingPayment(s.ctx, s.resident, { ...bookingRequest({ clientRequestId: "second-checkout-0001", serviceDate: "2026-11-25" }), discountCode: "FIVEOFF" });
-    expect(b.price.totalCents).toBe(1400 - 500);
+    expect(b.price.totalCents).toBe(1100 - 500);
     await expect(createBookingPayment(s.ctx, s.resident, { ...bookingRequest({ clientRequestId: "third-checkout-00001", serviceDate: "2026-11-30" }), discountCode: "FIVEOFF" })).rejects.toMatchObject({ reason: "code-already-used" });
   });
 

@@ -4,10 +4,10 @@
  * clear error at checkout, never a wrong charge. Keep them in step anyway.
  */
 export const PRICING = {
-  baseFeeCents: 800,
+  baseFeeCents: 500,
   perBagCents: 300,
   bagCounts: [1, 2, 3] as const,
-  /** Up to 10 flattened cardboard boxes: $8 on their own (the pickup fee), +$3 added to bags. */
+  /** Up to 10 flattened cardboard boxes: $5 on their own (the pickup fee), +$3 added to bags. */
   boxAddOnCents: 300,
   maxBoxes: 10,
 };
@@ -24,8 +24,8 @@ export const SCHEDULE = {
 };
 /** The Trash Lads Terms and Conditions. Keep in step with TERMS in functions/src/config.ts. */
 export const TERMS = {
-  registrationTermsVersion: "1.3",
-  documentVersion: "1.3",
+  registrationTermsVersion: "1.4",
+  documentVersion: "1.4",
   effectiveDate: "December 10, 2026",
   /** Exact checkbox wording; the server stores the same text with each acceptance. */
   registrationStatement: "I have read and agree to the Trash Lads Terms and Conditions.",

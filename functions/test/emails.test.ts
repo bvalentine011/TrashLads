@@ -65,7 +65,7 @@ describe("templates", () => {
     const e = welcomeEmail({ name: "Sam Rivera" });
     expect(e.subject).toBe("Welcome to Trash Lads");
     expect(e.html).toContain("Welcome to Trash Lads, Sam.");
-    expect(e.text).toContain("$8.00 plus $3.00 per bag, up to 3 bags");
+    expect(e.text).toContain("$5.00 plus $3.00 per bag, up to 3 bags");
     expect(e.text).toContain("https://trashlads.com/book");
   });
 

@@ -8,12 +8,12 @@ describe("createBookingPayment: server-side checks", () => {
   it("creates a held booking and a PaymentIntent for the server's price", async () => {
     const { ctx, store, gateway, resident } = setup();
     const res = await createBookingPayment(ctx, resident, bookingRequest({ bagCount: 3, price: 1, totalCents: 1 }));
-    expect(res.price.totalCents).toBe(1700);
+    expect(res.price.totalCents).toBe(1400);
     const b = store.bookings.get(res.bookingId)!;
     expect(b.status).toBe("pending_payment");
     expect(b.paidAt).toBeUndefined();
     const pi = gateway.intents.get(b.paymentIntentId!)!;
-    expect(pi.amount).toBe(1700);
+    expect(pi.amount).toBe(1400);
     expect(pi.currency).toBe("usd");
     expect(pi.customerId).toBe(store.users.get(resident.uid)!.stripeCustomerId);
     expect(pi.setupFutureUsage).toBe(false);

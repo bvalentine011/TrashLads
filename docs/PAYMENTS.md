@@ -22,7 +22,7 @@ Payments run in **Stripe test mode** only. The server refuses a live key until e
 ## How a booking is paid
 
 1. **Review & pay step loads.** `getCheckoutSetup` returns the server's prices, the current service-terms version, the saved-card consent text and a Stripe CustomerSession, so saved cards can appear. It fails with `registration-terms-required` if the resident hasn't accepted the current account terms; the component then shows `RegistrationTermsPrompt`.
-2. **The Payment Element shows right away.** It uses Stripe's deferred-intent mode for $11, $14 or $17. Apple Pay and Google Pay appear only on browsers and devices that support them (`wallets: "auto"`).
+2. **The Payment Element shows right away.** It uses Stripe's deferred-intent mode for the booking's price (for example $8, $11 or $14 for 1 to 3 bags). Apple Pay and Google Pay appear only on browsers and devices that support them (`wallets: "auto"`).
 3. **The resident ticks the service terms** (required) and, separately, **"Save this card"** (optional). Then they press Pay.
 4. **`startBookingPayment` re-checks everything on the server:**
    - the account terms and service terms versions, and the placement rules

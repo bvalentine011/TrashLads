@@ -3,9 +3,9 @@ import { priceFor } from "../src/pricing";
 import { easternNow, isBeforeCancelCutoff, serviceDateProblem } from "../src/dates";
 
 describe("pricing", () => {
-  it("charges $8 base plus $3 per bag", () => {
-    expect([1, 2, 3].map((n) => priceFor(n).totalCents)).toEqual([1100, 1400, 1700]);
-    expect(priceFor(2)).toMatchObject({ baseFeeCents: 800, bagSubtotalCents: 600, subtotalCents: 1400, taxCents: 0, currency: "usd" });
+  it("charges $5 base plus $3 per bag", () => {
+    expect([1, 2, 3].map((n) => priceFor(n).totalCents)).toEqual([800, 1100, 1400]);
+    expect(priceFor(2)).toMatchObject({ baseFeeCents: 500, bagSubtotalCents: 600, subtotalCents: 1100, taxCents: 0, currency: "usd" });
   });
 
   it.each([0, 4, 2.5, -1, NaN])("rejects %s bags", (n) => {
