@@ -134,7 +134,7 @@ The server refuses a `sk_live_` key unless `LIVE_PAYMENTS_ENABLED=true` **and** 
 | `GO_LIVE_SECURITY_REVIEWED` | Rules tests and function tests pass; App Check enforced; owner claim limited to real owners; keys stored only as secrets; restricted key considered |
 
 Also before launch:
-- Terms and Conditions v1.1 (effective Dec 2, 2026) is live at /terms: the lawyer-approved nine sections, with the
+- Terms and Conditions v1.3 (effective Dec 10, 2026; same-day cutoff 10 PM) is live at /terms; v1.2, v1.1 and v1.0 are archived. v1.1 was the lawyer-approved nine sections, with the
   owner's changes to 5 PM (Section 6) and 30 lb (Section 5), plus account and pickup sections 10–15. The interim
   v1.0 is archived at /terms/1.0. Have the lawyer confirm the 5 PM / 30 lb changes and sections 10–15.
 - Every acceptance is kept permanently in `termsAcceptances` (customer, document type, version, time, exact checkbox wording, and the booking id for checkouts). Server-written only; never edited or deleted.

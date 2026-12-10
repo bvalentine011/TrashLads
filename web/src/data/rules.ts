@@ -24,9 +24,9 @@ export const SCHEDULE = {
 };
 /** The Trash Lads Terms and Conditions. Keep in step with TERMS in functions/src/config.ts. */
 export const TERMS = {
-  registrationTermsVersion: "1.2",
-  documentVersion: "1.2",
-  effectiveDate: "December 3, 2026",
+  registrationTermsVersion: "1.3",
+  documentVersion: "1.3",
+  effectiveDate: "December 10, 2026",
   /** Exact checkbox wording; the server stores the same text with each acceptance. */
   registrationStatement: "I have read and agree to the Trash Lads Terms and Conditions.",
   checkoutStatement: "I agree to the applicable Trash Lads service terms, cancellation policy, and refund policy.",
