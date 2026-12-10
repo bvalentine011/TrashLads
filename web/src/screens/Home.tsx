@@ -45,14 +45,23 @@ export function Home() {
           <div>
             <span className="row" style={{ gap: ".6rem" }}>
               <Load bags={0} boxes />
-              <b>Flattened boxes, up to {PRICING.maxBoxes}</b>
+              <span>
+                <b>Flattened boxes</b>
+                <small className="muted" style={{ display: "block", fontWeight: 600 }}>Up to {PRICING.maxBoxes}, or +{money(PRICING.boxAddOnCents)} with bags</small>
+              </span>
             </span>
-            <span className="price">{money(totalFor(0, true))}<small className="muted" style={{ display: "block", fontSize: ".8rem", fontWeight: 600 }}>or +{money(PRICING.boxAddOnCents)} with bags</small></span>
+            <span className="price">{money(totalFor(0, true))}</span>
           </div>
         </div>
-        <p className="muted small" style={{ marginTop: ".75rem" }}>
-          {money(PRICING.baseFeeCents)} per pickup plus {money(PRICING.perBagCents)} a bag, up to 3 bags. Cancel before 5 PM on the night for a full refund.
-        </p>
+        <div className="price-explain">
+          <h3>How pricing works</h3>
+          <ul>
+            <li>Every pickup has a <b>{money(PRICING.baseFeeCents)} base fee</b>.</li>
+            <li>Each bag adds <b>{money(PRICING.perBagCents)}</b>, up to 3 bags.</li>
+            <li>Up to {PRICING.maxBoxes} flattened boxes cost <b>{money(totalFor(0, true))}</b> on their own, or just <b>{money(PRICING.boxAddOnCents)} more</b> when you're also putting out bags.</li>
+            <li>Cancel before 5 PM on your pickup night for a full refund.</li>
+          </ul>
+        </div>
       </section>
 
       <section aria-labelledby="how-h">
