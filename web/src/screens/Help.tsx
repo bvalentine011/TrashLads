@@ -69,6 +69,28 @@ export function Help() {
         </dl>
       </section>
 
+      <section aria-labelledby="contact-h" className="card pad">
+        <h2 id="contact-h" className="sec-title">Contact us</h2>
+        <p className="muted small" style={{ marginTop: ".25rem" }}>We usually reply within a day.</p>
+        <ul className="contact-list">
+          <li>
+            <span className="k">Call or text</span>
+            <span className="row" style={{ gap: ".5rem" }}>
+              <a href="tel:+19103027346">(910) 302-7346</a>
+              <a className="btn btn-outline btn-sm" href="sms:+19103027346">Text us</a>
+            </span>
+          </li>
+          <li>
+            <span className="k">Help with a pickup</span>
+            <a href="mailto:support@trashlads.com">support@trashlads.com</a>
+          </li>
+          <li>
+            <span className="k">General questions</span>
+            <a href="mailto:hello@trashlads.com">hello@trashlads.com</a>
+          </li>
+        </ul>
+      </section>
+
       <section aria-labelledby="report-h" className="card pad">
         <h2 id="report-h" className="sec-title">Report a problem</h2>
         {!user ? (

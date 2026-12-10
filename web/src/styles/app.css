@@ -425,3 +425,10 @@ dialog::backdrop { background: rgb(16 42 38 / .55); }
 .review-list blockquote { margin: 0; font-size: 1rem; line-height: 1.5; }
 .review-list .who { font-weight: 700; font-size: .9rem; color: var(--moss); }
 .badge.review { background: var(--moss); color: var(--paper); }
+
+/* Help: contact */
+.contact-list { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; gap: .1rem; }
+.contact-list li { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; padding: .75rem 0; border-top: 1px solid var(--line-soft); }
+.contact-list li:first-child { border-top: 0; padding-top: 0; }
+.contact-list .k { font-weight: 800; color: var(--forest); }
+.contact-list a:not(.btn) { font-weight: 700; color: var(--moss); word-break: break-word; }
