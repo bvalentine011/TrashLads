@@ -1,4 +1,4 @@
-import type { AuditEntry, Booking, BookingStatus, DiscountCode, Property, RefundRequest, UserRecord } from "./types";
+import type { AuditEntry, Booking, BookingStatus, DiscountCode, Property, RefundRequest, UserRecord, Review } from "./types";
 
 /**
  * Persistence the services need. The Firestore adapter implements every method
@@ -84,6 +84,9 @@ export interface Store {
   savePickupPhoto(photo: PickupPhoto): Promise<void>;
   getPickupPhoto(bookingId: string): Promise<PickupPhoto | null>;
   deletePickupPhoto(bookingId: string): Promise<void>;
+  /** Reviews: one per booking (id = booking id). Customers can't write them directly. */
+  getReview(bookingId: string): Promise<Review | null>;
+  saveReview(r: Review): Promise<void>;
   /** Deletes up to `limit` photos whose expiresAt is before now; returns how many. */
   deleteExpiredPhotos(nowIso: string, limit: number): Promise<number>;
 

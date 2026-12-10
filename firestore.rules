@@ -68,6 +68,13 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Reviews: written only by the server. Anyone can read approved ones (shown on the Home page).
+    match /reviews/{reviewId} {
+      allow read: if resource.data.status == 'approved'
+        || (signedIn() && (resource.data.uid == request.auth.uid || isOwner()));
+      allow write: if false;
+    }
+
     // Help → Report a problem. Residents create their own; only the owner changes status.
     match /supportRequests/{requestId} {
       allow read: if signedIn() && (resource.data.uid == request.auth.uid || isOwner());

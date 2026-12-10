@@ -1,5 +1,5 @@
 import type { CreatePaymentIntentInput, GatewayPaymentIntent, GatewayPaymentMethod, PaymentGateway, PickupPhoto, Store, TermsAcceptance } from "../src/domain/ports";
-import { ACTIVE_STATUSES, type AuditEntry, type DiscountCode, type Booking, type BookingStatus, type Property, type RefundRequest, type UserRecord } from "../src/domain/types";
+import { ACTIVE_STATUSES, type AuditEntry, type DiscountCode, type Booking, type BookingStatus, type Property, type RefundRequest, type Review, type UserRecord } from "../src/domain/types";
 import { AppError } from "../src/domain/errors";
 import type { Caller, Ctx } from "../src/services/context";
 import { TERMS } from "../src/config";
@@ -71,6 +71,9 @@ export class MemoryStore implements Store {
   async listBookingsForUser(uid: string) {
     return clone([...this.bookings.values()].filter((b) => b.uid === uid));
   }
+  reviews = new Map<string, Review>();
+  async getReview(id: string) { const r = this.reviews.get(id); return r ? clone(r) : null; }
+  async saveReview(r: Review) { this.reviews.set(r.id, clone(r)); }
   async eraseCustomer(uid: string, _email: string | undefined, nowIso: string) {
     let bookings = 0, photos = 0;
     for (const b of this.bookings.values()) {
@@ -81,6 +84,7 @@ export class MemoryStore implements Store {
       bookings++;
     }
     for (const [id, p] of this.photos) if (p.uid === uid) { this.photos.delete(id); photos++; }
+    for (const [id, r] of this.reviews) if (r.uid === uid) this.reviews.delete(id);
     this.users.delete(uid);
     return { bookings, photos, emails: 0 };
   }

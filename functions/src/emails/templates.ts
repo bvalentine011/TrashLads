@@ -353,7 +353,8 @@ export function pickedUpEmail(b: PickedUpInput): EmailContent {
 <p style="margin:0 0 20px;">We picked up ${escapeHtml(bags)} from ${escapeHtml(place)} at ${escapeHtml(at)} on ${escapeHtml(date)}.</p>
 ${photoBlock}
 ${button("Book your next pickup", `${SITE.url}/book`)}
-<p style="margin:18px 0 0;color:${C.muted};font-size:14px;">Something not right? Let us know from the <a href="${SITE.url}/help" style="color:${C.moss};">help page</a> and mention booking ref ${escapeHtml(ref)}.</p>`,
+<p style="margin:18px 0 0;">How did we do? <a href="${SITE.url}/pickups" style="color:${C.moss};font-weight:700;">Rate this pickup</a> in My Pickups.</p>
+<p style="margin:12px 0 0;color:${C.muted};font-size:14px;">Something not right? Let us know from the <a href="${SITE.url}/help" style="color:${C.moss};">help page</a> and mention booking ref ${escapeHtml(ref)}.</p>`,
   );
 
   const text = [
@@ -363,6 +364,7 @@ ${button("Book your next pickup", `${SITE.url}/book`)}
     b.photoJpeg ? `A photo of the pickup is attached, and in My Pickups for ${PHOTOS.retentionDays} days: ${SITE.url}/pickups` : "",
     "",
     `Book your next pickup: ${SITE.url}/book`,
+    `How did we do? Rate this pickup in My Pickups: ${SITE.url}/pickups`,
     `Something not right? ${SITE.url}/help (booking ref ${ref})`,
   ].filter((l, i, a) => !(l === "" && a[i - 1] === "")).join("\n");
 

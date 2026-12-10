@@ -2,7 +2,7 @@ import { addDays, bookableDates, CAPACITY, canCancel, easternNow, PRICING, TERMS
 import type { DataSource, PropertyInput, SignUpInput } from "./source";
 import { checkCommunity, slugFor } from "./communities";
 import { buildCustomerList } from "./customers";
-import type { Booking, BookingDraft, DiscountCode, BookingStatus, NightTotals, Property, RefundRequest, SessionUser, SupportRequest, Unsubscribe } from "./types";
+import type { Booking, BookingDraft, DiscountCode, BookingStatus, NightTotals, Property, RefundRequest, Review, SessionUser, SupportRequest, Unsubscribe } from "./types";
 
 /**
  * In-memory stand-in for Firebase, for `npm run dev:demo`. Same rules as the
@@ -100,6 +100,15 @@ export function createDemoSource(): DataSource {
   const demoPhotos = new Map<string, string>();
   const refunds = new Map<string, RefundRequest>((saved?.refunds ?? []).map((r) => [r.id, r]));
   const support = new Map<string, SupportRequest>((saved?.support ?? []).map((r) => [r.id, r]));
+  // Demo reviews: one sample shown on the Home page, one waiting for the owner. This tab only.
+  const reviews = new Map<string, Review>([
+    ["bk_demo09", { id: "bk_demo09", bookingId: "bk_demo09", uid: "demo-neighbor-9", propertyId: "sample-commons", displayName: "Neighbor N.", rating: 5,
+      comment: "Sample review: bags were gone by 7 and the photo made it easy to check.", status: "approved",
+      createdAt: new Date(Date.now() - 86_400_000).toISOString(), updatedAt: new Date(Date.now() - 86_400_000).toISOString() }],
+    ["bk_demo10", { id: "bk_demo10", bookingId: "bk_demo10", uid: "demo-neighbor-10", propertyId: "sample-commons", displayName: "Neighbor T.", rating: 4,
+      comment: "Sample review waiting for approval.", status: "pending",
+      createdAt: new Date(Date.now() - 3_600_000).toISOString(), updatedAt: new Date(Date.now() - 3_600_000).toISOString() }],
+  ]);
   const persist = () => {
     try {
       sessionStorage.setItem(STORE_KEY, JSON.stringify({ session: session?.uid ?? null, users: [...users.values()], bookings: [...bookings.values()], refunds: [...refunds.values()], support: [...support.values()] }));
@@ -436,6 +445,37 @@ export function createDemoSource(): DataSource {
       for (let i = 2; PROPERTIES.some((x) => x.id === id); i++) id = `${slugFor(p.name)}-${i}`;
       PROPERTIES.push({ id, name: p.name.trim(), placementStartMinutes: p.placementStartMinutes, enabled: p.enabled, approved: true, buildings: [] });
       return id;
+    },
+    async listPublicReviews() {
+      await wait();
+      return [...reviews.values()].filter((r) => r.status === "approved").sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    },
+    watchMyReviews(cb) {
+      return watch(() => [...reviews.values()].filter((r) => r.uid === session?.uid), cb);
+    },
+    async submitReview(bookingId, rating, comment) {
+      const u = me();
+      await wait();
+      const b = bookings.get(bookingId);
+      if (!b || b.uid !== u.uid) throw new Error("Pickup not found.");
+      if (b.status !== "completed") throw new Error("You can review a pickup once it's done.");
+      const parts = (u.name ?? "").trim().split(/\s+/).filter(Boolean);
+      const name = parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0].toUpperCase()}.` : parts[0] ?? "A Trash Lads customer";
+      const now = new Date().toISOString();
+      const prev = reviews.get(bookingId);
+      reviews.set(bookingId, { id: bookingId, bookingId, uid: u.uid, propertyId: b.propertyId, displayName: name, rating: rating as Review["rating"],
+        comment: comment.trim(), status: "pending", createdAt: prev?.createdAt ?? now, updatedAt: now });
+      emit();
+    },
+    watchReviews(cb) {
+      return watch(() => [...reviews.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), cb);
+    },
+    async ownerSetReview(bookingId, status) {
+      owner();
+      await wait();
+      const r = reviews.get(bookingId);
+      if (r) { r.status = status; r.updatedAt = new Date().toISOString(); }
+      emit();
     },
     watchSupportQueue(cb) {
       return watch(() => [...support.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), cb);

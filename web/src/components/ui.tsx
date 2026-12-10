@@ -143,3 +143,46 @@ export function Dialog({ open, onClose, title, children }: { open: boolean; onCl
 export function shortRef(id: string): string {
   return `TL-${id.replace(/^bk_/, "").slice(0, 6).toUpperCase()}`;
 }
+
+const STAR = "M12 2.6l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.4l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z";
+
+/** Read-only star rating, e.g. 4 of 5. */
+export function Stars({ value, size = 18 }: { value: number; size?: number }) {
+  return (
+    <span className="stars" role="img" aria-label={`${value} out of 5 stars`}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <svg key={n} viewBox="0 0 24 24" width={size} height={size} aria-hidden>
+          <path d={STAR} className={n <= Math.round(value) ? "on" : "off"} />
+        </svg>
+      ))}
+    </span>
+  );
+}
+
+const STAR_WORDS = ["", "Poor", "Fair", "Good", "Great", "Excellent"];
+
+/** Tap a star to rate 1–5. Works with arrow keys like a radio group. */
+export function StarPicker({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+  return (
+    <div className="starpick" role="radiogroup" aria-label="Your rating">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <button
+          key={n}
+          type="button"
+          role="radio"
+          aria-checked={value === n}
+          aria-label={`${n} star${n > 1 ? "s" : ""}, ${STAR_WORDS[n]}`}
+          tabIndex={value === n || (value === 0 && n === 1) ? 0 : -1}
+          onClick={() => onChange(n)}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowRight" || e.key === "ArrowUp") { e.preventDefault(); onChange(Math.min(5, (value || 0) + 1)); }
+            if (e.key === "ArrowLeft" || e.key === "ArrowDown") { e.preventDefault(); onChange(Math.max(1, (value || 2) - 1)); }
+          }}
+        >
+          <svg viewBox="0 0 24 24" width={38} height={38} aria-hidden><path d={STAR} className={n <= value ? "on" : "off"} /></svg>
+        </button>
+      ))}
+      <span className="starpick-word" aria-hidden>{STAR_WORDS[value]}</span>
+    </div>
+  );
+}

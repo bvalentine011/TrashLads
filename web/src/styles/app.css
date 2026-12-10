@@ -407,3 +407,21 @@ dialog::backdrop { background: rgb(16 42 38 / .55); }
 .mission { background: var(--forest); color: var(--paper); border-radius: var(--r-panel); padding: 1.6rem 1.5rem; display: grid; gap: .9rem; justify-items: start; }
 .mission .sec-title { color: var(--hivis); font-size: 1rem; letter-spacing: .02em; }
 .mission p { font-size: 1.3rem; font-weight: 700; line-height: 1.45; max-width: 46ch; color: var(--paper); }
+
+/* Reviews */
+.stars { display: inline-flex; gap: 1px; vertical-align: middle; }
+.stars .on, .starpick .on { fill: var(--hivis); }
+.stars .off { fill: none; stroke: currentColor; stroke-opacity: .35; stroke-width: 1.5; }
+.starpick { display: flex; align-items: center; gap: .15rem; }
+.starpick button { background: none; border: 0; padding: .2rem; border-radius: var(--r-ctl); cursor: pointer; line-height: 0; }
+.starpick button:focus-visible { outline: 3px solid var(--hivis); outline-offset: 1px; }
+.starpick .off { fill: none; stroke: var(--forest); stroke-opacity: .45; stroke-width: 1.5; }
+.starpick-word { margin-left: .5rem; font-weight: 800; color: var(--forest); min-width: 5.5em; }
+.reviews { display: grid; gap: .9rem; }
+.reviews-sum { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.reviews-sum b { font-size: 1.6rem; font-weight: 900; }
+.review-list { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); list-style: none; padding: 0; margin: 0; }
+.review-list li { background: var(--white); border: 1px solid var(--line); border-radius: var(--r-card); padding: 1rem 1.1rem; display: grid; gap: .45rem; align-content: start; }
+.review-list blockquote { margin: 0; font-size: 1rem; line-height: 1.5; }
+.review-list .who { font-weight: 700; font-size: .9rem; color: var(--moss); }
+.badge.review { background: var(--moss); color: var(--paper); }

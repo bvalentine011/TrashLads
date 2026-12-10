@@ -1,6 +1,9 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { bookableDates, clock, money, PRICING, SCHEDULE, totalFor } from "../data/rules";
-import { Bags, Load, Timeline } from "../components/ui";
+import { Bags, Load, Stars, Timeline } from "../components/ui";
+import { useData } from "../data/DataContext";
+import type { Property, Review } from "../data/types";
 
 const STEPS = [
   { t: "Book by 8 PM", b: "Pick your community, unit, bags and a weeknight. Same-day booking closes at 8 PM." },
@@ -65,6 +68,8 @@ export function Home() {
         </ol>
       </section>
 
+      <CustomerReviews />
+
       <section className="mission" aria-labelledby="mission-h">
         <h2 id="mission-h" className="sec-title">Our mission</h2>
         <p>
@@ -74,5 +79,39 @@ export function Home() {
         <Link to="/book" className="btn btn-primary">Book a pickup</Link>
       </section>
     </div>
+  );
+}
+
+/** Approved reviews only. The section stays hidden until there's at least one. */
+function CustomerReviews() {
+  const { data } = useData();
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [places, setPlaces] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let live = true;
+    data.listPublicReviews().then((r) => live && setReviews(r)).catch(() => {});
+    data.listProperties().then((ps: Property[]) => live && setPlaces(Object.fromEntries(ps.map((x) => [x.id, x.name])))).catch(() => {});
+    return () => { live = false; };
+  }, [data]);
+  if (reviews.length === 0) return null;
+  const avg = reviews.reduce((n, r) => n + r.rating, 0) / reviews.length;
+  return (
+    <section className="reviews" aria-labelledby="reviews-h">
+      <h2 id="reviews-h" className="sec-title">What customers say</h2>
+      <p className="reviews-sum">
+        <b>{avg.toFixed(1)}</b>
+        <Stars value={avg} size={22} />
+        <span className="muted small">from {reviews.length} review{reviews.length === 1 ? "" : "s"}</span>
+      </p>
+      <ul className="review-list">
+        {reviews.slice(0, 6).map((r) => (
+          <li key={r.id}>
+            <Stars value={r.rating} size={16} />
+            {r.comment && <blockquote>“{r.comment}”</blockquote>}
+            <p className="who">{r.displayName}{places[r.propertyId] ? `, ${places[r.propertyId]}` : ""}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

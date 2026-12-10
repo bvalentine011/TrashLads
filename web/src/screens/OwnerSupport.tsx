@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { shortRef, StatusBadge } from "../components/ui";
+import { shortRef, Stars, StatusBadge } from "../components/ui";
 import { money } from "../data/rules";
 import { prettyPhone } from "./OwnerCustomers";
 import { useData, useLive } from "../data/DataContext";
-import type { CustomerSummary, RefundRequest, SupportRequest, SupportStatus } from "../data/types";
+import type { CustomerSummary, RefundRequest, Review, SupportRequest, SupportStatus } from "../data/types";
 
 const CATEGORY: Record<string, string> = {
   missed_pickup: "Missed pickup", billing: "Charge or refund", damage: "Damage or left behind", account: "Account", other: "Other",
@@ -20,19 +20,21 @@ function refundTab(r: RefundRequest): SupportStatus {
 const isRequest = (r: RefundRequest) => r.status === "pending_review" || r.origin === "customer_exception";
 const when = (iso: string) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-type Item = { kind: "refund"; r: RefundRequest } | { kind: "support"; r: SupportRequest };
+type Item = { kind: "refund"; r: RefundRequest } | { kind: "support"; r: SupportRequest } | { kind: "review"; r: Review };
+const ORDER: Record<Item["kind"], number> = { refund: 0, support: 1, review: 2 };
 
 export function OwnerSupport() {
   const { data } = useData();
   const support = useLive<SupportRequest[]>((cb) => data.watchSupportQueue(cb), [data]);
   const refundsAll = useLive<RefundRequest[]>((cb) => data.watchRefundQueue(cb), [data]);
   const refunds = (refundsAll ?? []).filter(isRequest);
+  const reviews = useLive<Review[]>((cb) => data.watchReviews(cb), [data]);
   const [tab, setTab] = useState<SupportStatus>("open");
 
   // Who asked for each refund: name, email and phone from the customer directory.
   const [people, setPeople] = useState<Record<string, CustomerSummary>>({});
   const [peopleLoaded, setPeopleLoaded] = useState(false);
-  const uids = [...new Set(refunds.map((r) => r.uid))].sort().join(",");
+  const uids = [...new Set([...refunds.map((r) => r.uid), ...(reviews ?? []).map((r) => r.uid)])].sort().join(",");
   useEffect(() => {
     if (!uids || uids.split(",").every((u) => people[u])) return;
     data.ownerListCustomers()
@@ -45,20 +47,21 @@ export function OwnerSupport() {
   const items: Item[] = [
     ...refunds.map((r) => ({ kind: "refund" as const, r })),
     ...(support ?? []).map((r) => ({ kind: "support" as const, r })),
+    ...(reviews ?? []).map((r) => ({ kind: "review" as const, r })),
   ];
-  const tabOf = (i: Item) => (i.kind === "refund" ? refundTab(i.r) : i.r.status);
+  const tabOf = (i: Item): SupportStatus => (i.kind === "refund" ? refundTab(i.r) : i.kind === "review" ? (i.r.status === "pending" ? "open" : "resolved") : i.r.status);
   // Refund requests first, then newest first.
   const list = items
     .filter((i) => tabOf(i) === tab)
-    .sort((x, y) => (x.kind === y.kind ? y.r.createdAt.localeCompare(x.r.createdAt) : x.kind === "refund" ? -1 : 1));
-  const loading = support === undefined || refundsAll === undefined;
+    .sort((x, y) => (x.kind === y.kind ? y.r.createdAt.localeCompare(x.r.createdAt) : ORDER[x.kind] - ORDER[y.kind]));
+  const loading = support === undefined || refundsAll === undefined || reviews === undefined;
 
   return (
     <>
       <div className="page-head">
         <div>
           <h1 className="page-title">Support</h1>
-          <p className="page-sub">Refund requests and messages from the Help page, all in one place. Refund requests come first.</p>
+          <p className="page-sub">Refund requests, messages from the Help page and customer reviews, all in one place. Refund requests come first.</p>
         </div>
       </div>
       <div className="tabs" role="tablist" aria-label="Support status">
@@ -69,12 +72,14 @@ export function OwnerSupport() {
         ))}
       </div>
       {loading ? <p className="muted">Loading…</p> : list.length === 0 ? (
-        <div className="card empty"><p>Nothing {STATUS[tab].toLowerCase()}</p><p>New refund requests and Help page messages land in Open.</p></div>
+        <div className="card empty"><p>Nothing {STATUS[tab].toLowerCase()}</p><p>New refund requests, Help page messages and reviews land in Open.</p></div>
       ) : (
         <ul className="queue">
           {list.map((i) => i.kind === "refund"
-            ? <RefundItem key={i.r.id} r={i.r} person={people[i.r.uid]} peopleLoaded={peopleLoaded} />
-            : <SupportItem key={i.r.id} r={i.r} />)}
+            ? <RefundItem key={`rf-${i.r.id}`} r={i.r} person={people[i.r.uid]} peopleLoaded={peopleLoaded} />
+            : i.kind === "review"
+              ? <ReviewItem key={`rv-${i.r.id}`} r={i.r} person={people[i.r.uid]} />
+              : <SupportItem key={`sp-${i.r.id}`} r={i.r} />)}
         </ul>
       )}
     </>
@@ -188,6 +193,48 @@ function RefundItem({ r, person, peopleLoaded }: { r: RefundRequest; person?: Cu
       ) : (
         <p><b>{outcome}</b>{r.reviewNote && <span className="muted"> Your note: “{r.reviewNote}”</span>}</p>
       )}
+    </li>
+  );
+}
+
+function ReviewItem({ r, person }: { r: Review; person?: CustomerSummary }) {
+  const { data } = useData();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function set(status: Review["status"]) {
+    setBusy(true);
+    setError(null);
+    try {
+      await data.ownerSetReview(r.id, status);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const low = r.rating <= 2;
+  return (
+    <li className="card pad" style={{ display: "grid", gap: ".6rem" }}>
+      <div className="split">
+        <span className="row" style={{ gap: ".5rem" }}>
+          <span className="badge review">Review</span>
+          <Stars value={r.rating} size={18} />
+          <b>{shortRef(r.bookingId)}</b>
+        </span>
+        <span className="muted small">{when(r.updatedAt)}</span>
+      </div>
+      {r.comment ? <p>“{r.comment}”</p> : <p className="muted">No comment, stars only.</p>}
+      <p className="small">
+        Shows as <b>{r.displayName}</b>
+        {person && <> · <a href={`mailto:${person.email}`}>{person.email}</a>{person.phone && <>, <a href={`tel:${person.phone}`}>{prettyPhone(person.phone)}</a></>}</>}
+      </p>
+      {low && r.status === "pending" && <p className="note small">Low rating. You might reach out to this customer before deciding.</p>}
+      {error && <p className="alert" role="alert">{error}</p>}
+      <div className="row">
+        {r.status !== "approved" && <button className="btn btn-dark btn-sm" disabled={busy} onClick={() => set("approved")}>Show on website</button>}
+        {r.status !== "hidden" && <button className="btn btn-outline btn-sm" disabled={busy} onClick={() => set("hidden")}>{r.status === "approved" ? "Remove from website" : "Don't show"}</button>}
+        {r.status !== "pending" && <span className="muted small">{r.status === "approved" ? "Shown on the Home page." : "Not shown on the website."}</span>}
+      </div>
     </li>
   );
 }

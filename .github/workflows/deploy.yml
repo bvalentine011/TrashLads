@@ -106,7 +106,7 @@ jobs:
         # every caller themselves (sign-in, or Stripe's signature).
         run: |
           for fn in acceptTerms previewDiscountCode deleteMyAccount ownerAnnounceNearby savePushToken removePushToken getCheckoutSetup startBookingPayment cancelMyBooking rescheduleMyPickup requestRefund ownerReviewRefund \
-                    ownerIssueRefund startSaveCard listMyCards removeMyCard ownerSetStatus ownerStartNight stripeWebhook; do
+                    ownerIssueRefund startSaveCard listMyCards removeMyCard ownerSetStatus ownerStartNight stripeWebhook reviewMyPickup ownerSetReview; do
             svc=$(echo "$fn" | tr '[:upper:]' '[:lower:]')
             gcloud run services update "$svc" --region us-east1 --project "$PROJECT" --no-invoker-iam-check --quiet >/dev/null
             echo "reachable: $fn"

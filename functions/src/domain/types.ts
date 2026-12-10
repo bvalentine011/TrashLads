@@ -126,3 +126,19 @@ export interface DiscountCode {
   /** Last day it works (YYYY-MM-DD, Eastern). No end date if missing. */
   expiresOn?: string;
 }
+
+/** A customer's review of a completed pickup. Id = the booking id (one review per pickup). */
+export type ReviewStatus = "pending" | "approved" | "hidden";
+export interface Review {
+  id: string;
+  bookingId: string;
+  uid: string;
+  propertyId: string;
+  /** Shown publicly when approved: first name and last initial, e.g. "Jason V." */
+  displayName: string;
+  rating: 1 | 2 | 3 | 4 | 5;
+  comment: string;
+  status: ReviewStatus;
+  createdAt: string;
+  updatedAt: string;
+}

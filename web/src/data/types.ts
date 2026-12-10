@@ -162,3 +162,19 @@ export interface DiscountCode {
   redemptions?: number;
   expiresOn?: string;
 }
+
+/** A customer's review of a completed pickup (id = booking id). Approved ones show on the Home page. */
+export type ReviewStatus = "pending" | "approved" | "hidden";
+export interface Review {
+  id: string;
+  bookingId: string;
+  uid: string;
+  propertyId: string;
+  /** First name and last initial, e.g. "Jason V." */
+  displayName: string;
+  rating: 1 | 2 | 3 | 4 | 5;
+  comment: string;
+  status: ReviewStatus;
+  createdAt: string;
+  updatedAt: string;
+}

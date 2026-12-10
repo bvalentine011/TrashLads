@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { PickupPhoto } from "../components/PickupPhoto";
-import { Dialog, Load, shortRef, StatusBadge } from "../components/ui";
+import { Dialog, Load, shortRef, StarPicker, Stars, StatusBadge } from "../components/ui";
 import { useData, useLive } from "../data/DataContext";
 import { bookableDates, canCancel, clock, easternNow, formatDate, money, SCHEDULE, weekday } from "../data/rules";
-import type { Booking, RefundRequest } from "../data/types";
+import type { Booking, RefundRequest, Review } from "../data/types";
 
 type Tab = "upcoming" | "past" | "canceled";
 const UPCOMING = ["pending_payment", "confirmed", "in_progress"];
@@ -13,6 +13,8 @@ export function Pickups() {
   const { data } = useData();
   const bookings = useLive<Booking[]>((cb) => data.watchMyBookings(cb), [data]);
   const refunds = useLive<RefundRequest[]>((cb) => data.watchMyRefundRequests(cb), [data]) ?? [];
+  const reviews = useLive<Review[]>((cb) => data.watchMyReviews(cb), [data]) ?? [];
+  const [rating, setRating] = useState<Booking | null>(null);
   const [tab, setTab] = useState<Tab>("upcoming");
   const [cancelling, setCancelling] = useState<Booking | null>(null);
   const [asking, setAsking] = useState<Booking | null>(null);
@@ -61,6 +63,7 @@ export function Pickups() {
         <ul className="cards">
           {list.map((b) => {
             const req = refunds.find((r) => r.bookingId === b.id && r.origin !== "customer_cancel");
+            const mine = reviews.find((r) => r.bookingId === b.id);
             return (
               <li key={b.id} className="card pad" style={{ display: "grid", gap: ".9rem" }}>
                 <div className="split" style={{ alignItems: "flex-start" }}>
@@ -84,7 +87,16 @@ export function Pickups() {
                     {req.reviewNote && <span className="muted"> {req.reviewNote}</span>}
                   </p>
                 )}
+                {mine && (
+                  <p className="small row" style={{ gap: ".5rem" }}>
+                    <span>Your review:</span> <Stars value={mine.rating} size={16} />
+                    <span className="muted">{{ pending: "Waiting for approval", approved: "Shown on trashlads.com", hidden: "Not shown publicly" }[mine.status]}</span>
+                  </p>
+                )}
                 <div className="row">
+                  {b.status === "completed" && (
+                    <button className={`btn btn-sm ${mine ? "btn-outline" : "btn-primary"}`} onClick={() => setRating(b)}>{mine ? "Edit review" : "Rate this pickup"}</button>
+                  )}
                   <Link to={`/confirmation/${b.id}`} className="btn btn-outline btn-sm">Details</Link>
                   {b.status === "completed" && b.photo && (
                     <button className="btn btn-dark btn-sm" onClick={() => setViewing(b)}>See pickup photo</button>
@@ -108,6 +120,7 @@ export function Pickups() {
         </ul>
       )}
 
+      <ReviewDialog booking={rating} existing={reviews.find((r) => r.bookingId === rating?.id)} onClose={() => setRating(null)} />
       <CancelDialog booking={cancelling} onClose={() => setCancelling(null)} />
       <RefundDialog booking={asking} onClose={() => setAsking(null)} />
       <RescheduleDialog booking={moving} onClose={() => setMoving(null)} onDone={(d) => { setMoving(null); setMoved(`Moved to ${formatDate(d)}. Same price, nothing extra to pay.`); }} />
@@ -116,6 +129,51 @@ export function Pickups() {
         <div className="row"><button className="btn btn-outline" onClick={() => setViewing(null)}>Close</button></div>
       </Dialog>
     </>
+  );
+}
+
+function ReviewDialog({ booking, existing, onClose }: { booking: Booking | null; existing?: Review; onClose: () => void }) {
+  const { data } = useData();
+  const [stars, setStars] = useState(0);
+  const [comment, setComment] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!booking) return;
+    setStars(existing?.rating ?? 0);
+    setComment(existing?.comment ?? "");
+    setError(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [booking?.id]);
+  async function go() {
+    if (!booking) return;
+    if (!stars) return setError("Tap the stars to choose a rating.");
+    setBusy(true);
+    setError(null);
+    try {
+      await data.submitReview(booking.id, stars, comment.trim());
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Dialog open={!!booking} onClose={onClose} title="How did we do?">
+      {booking && <p className="muted small">Your pickup on {formatDate(booking.serviceDate)}.</p>}
+      <StarPicker value={stars} onChange={setStars} />
+      <div className="field">
+        <label htmlFor="rv-comment">Tell us more (optional)</label>
+        <textarea id="rv-comment" className="input" maxLength={600} placeholder="What went well, or what could be better?" value={comment} onChange={(e) => setComment(e.target.value)} />
+      </div>
+      <p className="muted small">If we share your review on trashlads.com, it shows your first name and last initial. A problem that needs fixing? <Link to="/help">Contact us</Link> so we can make it right.</p>
+      {error && <p className="alert" role="alert">{error}</p>}
+      <div className="row">
+        <button className="btn btn-primary" onClick={go} disabled={busy}>{busy ? "Sending…" : existing ? "Update review" : "Send review"}</button>
+        <button className="btn btn-outline" onClick={onClose}>Close</button>
+      </div>
+    </Dialog>
   );
 }
 

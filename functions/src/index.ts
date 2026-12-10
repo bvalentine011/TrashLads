@@ -4,6 +4,7 @@ import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { createHash } from "node:crypto";
 import { defineSecret } from "firebase-functions/params";
+import { setReviewStatus, submitReview } from "./services/reviews";
 import { HttpsError, onCall, onRequest, type CallableRequest } from "firebase-functions/v2/https";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { onDocumentCreated, onDocumentUpdated } from "firebase-functions/v2/firestore";
@@ -113,6 +114,8 @@ export const listMyCards = callable((ctx, caller) => listSavedCards(ctx, caller)
 export const ownerSetStatus = callable((ctx, caller, data) => ownerSetBookingStatus(ctx, caller, data));
 export const ownerStartNight = callable((ctx, caller, data) => ownerStartRoute(ctx, caller, data));
 export const removeMyCard = callable((ctx, caller, data) => removeSavedCard(ctx, caller, data));
+export const reviewMyPickup = callable((ctx, caller, data) => submitReview(ctx, caller, data));
+export const ownerSetReview = callable((ctx, caller, data) => setReviewStatus(ctx, caller, data));
 
 /** Stripe webhook. Point the Stripe endpoint at this function's URL. */
 export const stripeWebhook = onRequest({ region, secrets, invoker }, async (req, res) => {

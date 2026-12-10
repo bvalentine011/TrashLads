@@ -2,7 +2,7 @@ import type { Firestore, Transaction } from "firebase-admin/firestore";
 import { FieldValue } from "firebase-admin/firestore";
 import { AppError } from "../domain/errors";
 import type { PickupPhoto, Store, TermsAcceptance } from "../domain/ports";
-import { ACTIVE_STATUSES, type AuditEntry, type Booking, type DiscountCode, type BookingStatus, type Property, type RefundRequest, type UserRecord } from "../domain/types";
+import { ACTIVE_STATUSES, type AuditEntry, type Booking, type DiscountCode, type BookingStatus, type Property, type RefundRequest, type Review, type UserRecord } from "../domain/types";
 
 /**
  * Collections
@@ -134,10 +134,20 @@ export class FirestoreStore implements Store {
     return q.docs.map((d) => d.data() as Booking);
   }
 
+  async getReview(bookingId: string) {
+    const snap = await this.db.collection("reviews").doc(bookingId).get();
+    return snap.exists ? (snap.data() as Review) : null;
+  }
+
+  async saveReview(r: Review) {
+    await this.db.collection("reviews").doc(r.id).set(r);
+  }
+
   async eraseCustomer(uid: string, email: string | undefined, nowIso: string) {
-    const [bookings, photos, emails] = await Promise.all([
+    const [bookings, photos, reviews, emails] = await Promise.all([
       this.bookings().where("uid", "==", uid).get(),
       this.db.collection("pickupPhotos").where("uid", "==", uid).select().get(),
+      this.db.collection("reviews").where("uid", "==", uid).select().get(),
       email ? this.db.collection("emailLog").where("to", "==", email).select().get() : Promise.resolve(null),
     ]);
     const writes: ((b: FirebaseFirestore.WriteBatch) => void)[] = [];
@@ -149,6 +159,7 @@ export class FirestoreStore implements Store {
       }));
     }
     for (const d of photos.docs) writes.push((b) => b.delete(d.ref));
+    for (const d of reviews.docs) writes.push((b) => b.delete(d.ref));
     for (const d of emails?.docs ?? []) writes.push((b) => b.delete(d.ref));
     writes.push((b) => b.delete(this.db.collection("users").doc(uid)));
     for (let i = 0; i < writes.length; i += 400) {

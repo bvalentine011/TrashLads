@@ -10,7 +10,7 @@ import { getFunctions, httpsCallable } from "firebase/functions";
 import { checkCommunity, slugFor } from "./communities";
 import { buildCustomerList } from "./customers";
 import { pushStatus, turnOffPush, turnOnPush } from "./push";
-import type { DiscountCode } from "./types";
+import type { DiscountCode, Review } from "./types";
 import type { DataSource, NearbyResult, PropertyInput, SignUpInput } from "./source";
 import type { Booking, BookingStatus, NightTotals, Property, RefundRequest, SupportCategory, SupportRequest, SupportStatus } from "./types";
 
@@ -301,6 +301,27 @@ export function createFirebaseSource(): DataSource {
       return onSnapshot(query(collection(db, "supportRequests"), orderBy("createdAt", "desc")), (s) =>
         cb(s.docs.map((d) => ({ id: d.id, ...d.data() }) as SupportRequest)),
       );
+    },
+
+    async listPublicReviews() {
+      const snap = await getDocs(query(collection(db, "reviews"), where("status", "==", "approved")));
+      return snap.docs.map((d) => d.data() as Review).sort((a: Review, b: Review) => b.createdAt.localeCompare(a.createdAt));
+    },
+
+    watchMyReviews(cb) {
+      return onSnapshot(query(collection(db, "reviews"), where("uid", "==", uid())), (s) => cb(s.docs.map((d) => d.data() as Review)));
+    },
+
+    async submitReview(bookingId, rating, comment) {
+      await call("reviewMyPickup", { bookingId, rating, comment });
+    },
+
+    watchReviews(cb) {
+      return onSnapshot(collection(db, "reviews"), (s) => cb(s.docs.map((d) => d.data() as Review).sort((a: Review, b: Review) => b.createdAt.localeCompare(a.createdAt))));
+    },
+
+    async ownerSetReview(bookingId, status) {
+      await call("ownerSetReview", { bookingId, status });
     },
 
     async ownerUpdateSupport(id: string, status: SupportStatus, note?: string) {
