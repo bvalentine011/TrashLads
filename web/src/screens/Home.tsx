@@ -80,7 +80,7 @@ export function Home() {
       <section className="schedule" aria-labelledby="schedule-h">
         <h2 id="schedule-h" className="sec-title">On your schedule</h2>
         <p>
-          TRASH LADS is designed around your schedule. Book whenever you want. Take out 1 bag tonight, or wait and
+          Trash Lads is designed around your schedule. Book whenever you want. Take out 1 bag tonight, or wait and
           book 3 bags later in the week, whatever is easiest for you. You're in control.
         </p>
         <ul className="schedule-perks">
