@@ -451,3 +451,9 @@ dialog::backdrop { background: rgb(16 42 38 / .55); }
 .tab-new { display: inline-block; width: .5rem; height: .5rem; margin-left: .35rem; border-radius: 50%; background: var(--hivis); vertical-align: middle; }
 .card-updated { box-shadow: 0 0 0 2px var(--hivis); }
 .update-pill { justify-self: start; padding: .2rem .6rem; border-radius: 999px; background: var(--hivis); color: var(--forest); font-size: .8rem; font-weight: 800; }
+
+/* ---------- owner refund quick reasons ---------- */
+.reason-picks { display: flex; flex-wrap: wrap; gap: .5rem; }
+.reason-picks .pick { min-height: 36px; padding: 0 .85rem; border-radius: 999px; border: 1px solid var(--line, #d6ddd5); background: #fff; color: var(--forest); font: inherit; font-size: .88rem; font-weight: 700; cursor: pointer; }
+.reason-picks .pick.on { background: var(--forest); border-color: var(--forest); color: var(--paper); }
+.reason-picks .pick:focus-visible { outline: 3px solid var(--hivis); outline-offset: 2px; }

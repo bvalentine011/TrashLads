@@ -433,6 +433,61 @@ ${button("View My Pickups", `${SITE.url}/pickups`)}
   return { subject: `Your pickup moved to ${to}`, html, text };
 }
 
+export interface RefundInput {
+  name?: string;
+  bookingId: string;
+  serviceDate: string;
+  /** This refund. */
+  refundedCents: number;
+  /** All refunds on this booking so far, including this one. */
+  totalRefundedCents: number;
+  paidCents: number;
+  paidWith?: ReceiptInput["paidWith"];
+}
+
+export function refundEmail(r: RefundInput): EmailContent {
+  const who = firstName(r.name);
+  const day = longDate(r.serviceDate);
+  const amount = money(r.refundedCents);
+  const full = r.totalRefundedCents >= r.paidCents;
+  const rows: [string, string][] = [
+    ["Refund", amount],
+    ["Pickup", day],
+    ["Back to", r.paidWith ? cardLine(r.paidWith) : "The card you paid with"],
+  ];
+  if (!full) rows.push(["Refunded so far", `${money(r.totalRefundedCents)} of ${money(r.paidCents)}`]);
+  const detailRows = rows
+    .map(([k, v]) => `<tr>
+<td valign="top" style="padding:9px 12px 9px 0;border-bottom:1px solid ${C.line};color:${C.muted};font-size:14px;white-space:nowrap;">${k}</td>
+<td valign="top" style="padding:9px 0;border-bottom:1px solid ${C.line};font-weight:700;color:${C.forest};">${escapeHtml(v)}</td>
+</tr>`)
+    .join("");
+  const timing = "Refunds usually show on your statement in 5–10 business days, depending on your bank.";
+  const html = frame(
+    `Your ${amount} refund is on its way.`,
+    `<h1 style="margin:0 0 10px;font-size:26px;line-height:1.2;color:${C.forest};">Your ${escapeHtml(amount)} refund is on its way.</h1>
+<p style="margin:0 0 20px;">Hi ${escapeHtml(who)}, we've refunded ${escapeHtml(amount)} for your ${escapeHtml(day)} pickup.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background:${C.paper};border-radius:12px;">
+<tr><td style="padding:6px 18px 10px;"><table role="presentation" cellpadding="0" cellspacing="0" width="100%">${detailRows}</table>
+<div style="padding-top:10px;font-size:13px;color:${C.muted};">Booking ref ${escapeHtml(r.bookingId.slice(0, 8).toUpperCase())}</div>
+</td></tr></table>
+<p style="margin:18px 0 0;">${timing}</p>
+${button("View My Pickups", `${SITE.url}/pickups`)}
+<p style="margin:18px 0 0;color:${C.muted};font-size:14px;">Questions? Just reply to this email.</p>`,
+  );
+  const text = [
+    `Your ${amount} refund is on its way.`,
+    "",
+    `Hi ${who}, we've refunded ${amount} for your ${day} pickup.`,
+    "",
+    ...rows.map(([k, v]) => `${k}: ${v}`),
+    "",
+    timing,
+    `My Pickups: ${SITE.url}/pickups`,
+  ].join("\n");
+  return { subject: `Your ${amount} refund is on its way`, html, text };
+}
+
 export interface OwnerNewBookingInput {
   bookingId: string;
   serviceDate: string;

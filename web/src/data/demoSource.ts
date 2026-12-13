@@ -380,7 +380,7 @@ export function createDemoSource(): DataSource {
       const b = bookings.get(bid)!;
       const max = b.price.totalCents - b.amountRefundedCents;
       const amt = amountCents ?? max;
-      if (!reason || reason.trim().length < 5) throw new Error("Add a reason for the refund.");
+      reason = reason.trim() || "Refunded by owner";
       if (amt <= 0 || amt > max) throw new Error(`The most you can refund is $${(max / 100).toFixed(2)}.`);
       const r: RefundRequest = { id: id("rr"), bookingId: bid, uid: b.uid, origin: "owner", reason, requestedCents: amt, approvedCents: amt, status: "refunded", createdAt: new Date().toISOString() };
       refunds.set(r.id, r);

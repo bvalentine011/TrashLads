@@ -18,7 +18,7 @@ describe("customer pickup notifications", () => {
   it("tells the customer how much was refunded, once per refund", () => {
     const m = customerPushFor(base, { ...base, status: "canceled", amountRefundedCents: 800, refundState: "full" });
     expect(m?.title).toBe("Refund on its way");
-    expect(m?.body).toContain("$8");
+    expect(m?.body).toContain("$8.00");
     const after = { ...base, amountRefundedCents: 800, refundState: "full" as const };
     expect(customerPushFor(after, { ...after })).toBeNull();
   });

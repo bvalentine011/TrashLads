@@ -18,7 +18,7 @@ import { twilioSender } from "./adapters/twilio";
 import { announceNearby, type NearbyDeps } from "./services/nearby";
 import { alertCustomerPickupChange } from "./services/customerAlerts";
 import { alertOwnerNewBooking } from "./services/ownerAlerts";
-import { sendConfirmationIfNewlyConfirmed, sendPickedUpIfNewlyCompleted, sendPickupMovedIfMoved, sendWelcome, type EmailDeps } from "./services/emails";
+import { sendConfirmationIfNewlyConfirmed, sendPickedUpIfNewlyCompleted, sendPickupMovedIfMoved, sendRefundIfRefunded, sendWelcome, type EmailDeps } from "./services/emails";
 import type { Booking } from "./domain/types";
 import { ROLES } from "./config";
 import { AppError } from "./domain/errors";
@@ -238,6 +238,18 @@ export const pickupMovedEmail = onDocumentUpdated(
     if (!before || !after || before.serviceDate === after.serviceDate || after.status !== "confirmed") return;
     const outcome = await sendPickupMovedIfMoved(emailDeps(), before, { ...after, id: event.params.bookingId });
     logger.info("pickup-moved email", { bookingId: event.params.bookingId, outcome });
+  },
+);
+
+/** "Your refund is on its way" email, sent each time Stripe confirms a refund on a booking. */
+export const refundSentEmail = onDocumentUpdated(
+  { document: "bookings/{bookingId}", region, secrets: [RESEND_API_KEY] },
+  async (event) => {
+    const before = event.data?.before.data() as Booking | undefined;
+    const after = event.data?.after.data() as Booking | undefined;
+    if (!before || !after || (after.amountRefundedCents ?? 0) <= (before.amountRefundedCents ?? 0)) return;
+    const outcome = await sendRefundIfRefunded(emailDeps(), before, { ...after, id: event.params.bookingId });
+    logger.info("refund email", { bookingId: event.params.bookingId, outcome });
   },
 );
 

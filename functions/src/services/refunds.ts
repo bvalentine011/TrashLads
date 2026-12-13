@@ -159,8 +159,8 @@ export async function ownerRefund(
   requireOwner(caller);
   const booking = await loadOwnBooking(ctx, caller, input.bookingId);
   if (!PAID_STATUSES.includes(booking.status)) throw new AppError("failed-precondition", "There's no payment on this pickup to refund.");
-  const reason = typeof input.reason === "string" ? input.reason.trim() : "";
-  if (reason.length < 5) throw new AppError("invalid-argument", "Add a reason for the refund.");
+  // The reason is optional; it's kept with the refund for your records.
+  const reason = (typeof input.reason === "string" ? input.reason.trim() : "").slice(0, 300) || "Refunded by owner";
   const amount = checkAmount(input.amountCents ?? refundableCents(booking), refundableCents(booking));
   const nowIso = ctx.now().toISOString();
   const request = newRequest(booking, "owner", reason, amount, "approved", nowIso, { approvedCents: amount, reviewedBy: caller.uid });

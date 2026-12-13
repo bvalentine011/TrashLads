@@ -207,6 +207,8 @@ export function Owner() {
   );
 }
 
+const REFUND_REASONS = ["Missed pickup", "Customer request", "Test payment", "Service issue"];
+
 function StopDialog({ booking, propertyName, onClose }: { booking: Booking | null; propertyName: string; onClose: () => void }) {
   const { data } = useData();
   const [amount, setAmount] = useState("");
@@ -222,7 +224,7 @@ function StopDialog({ booking, propertyName, onClose }: { booking: Booking | nul
     setMsg(null);
     try {
       await data.ownerRefund(booking!.id, reason.trim(), amount ? Math.round(parseFloat(amount) * 100) : undefined);
-      setMsg({ ok: true, text: "Refund sent to Stripe." });
+      setMsg({ ok: true, text: "Refund sent. The customer gets an email once Stripe confirms it." });
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message });
     } finally {
@@ -258,7 +260,12 @@ function StopDialog({ booking, propertyName, onClose }: { booking: Booking | nul
           <p className="label">Refund this pickup</p>
           <div className="grid2">
             <div className="field"><label htmlFor="r-amt">Amount ($)</label><input id="r-amt" className="input num" inputMode="decimal" placeholder={(left / 100).toFixed(2)} value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
-            <div className="field"><label htmlFor="r-why">Reason</label><input id="r-why" className="input" placeholder="e.g. Crew missed the stop" value={reason} onChange={(e) => setReason(e.target.value)} /></div>
+            <div className="field"><label htmlFor="r-why">Reason <span className="muted small">(optional)</span></label><input id="r-why" className="input" placeholder="For your records" value={reason} onChange={(e) => setReason(e.target.value)} /></div>
+          </div>
+          <div className="reason-picks" role="group" aria-label="Quick reasons">
+            {REFUND_REASONS.map((r) => (
+              <button key={r} type="button" className={`pick${reason === r ? " on" : ""}`} aria-pressed={reason === r} onClick={() => setReason(reason === r ? "" : r)}>{r}</button>
+            ))}
           </div>
           <div><button className="btn btn-dark btn-sm" disabled={busy} onClick={refund}>Send refund</button></div>
         </div>

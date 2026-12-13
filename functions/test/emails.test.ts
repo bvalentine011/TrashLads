@@ -218,3 +218,35 @@ describe("receipts and moved pickups", () => {
     expect(pickupMovedEmail).toBeTypeOf("function");
   });
 });
+
+describe("refund email", () => {
+  it("is sent once per confirmed refund, with the amount and card", async () => {
+    const { sendRefundIfRefunded } = await import("../src/services/emails");
+    const sent: { subject: string; text: string; to: string; idempotencyKey: string }[] = [];
+    const claimed = new Set<string>();
+    const deps = {
+      claim: async (k: string) => (claimed.has(k) ? false : (claimed.add(k), true)),
+      record: async () => {},
+      send: async (m: { subject: string; text: string; to: string; idempotencyKey: string }) => { sent.push(m); return { id: "em_1" }; },
+      authUser: async () => ({ email: "jason@example.com", name: "Jason V" }),
+      property: async () => null,
+      emailPrefs: async () => ({ bookingConfirmations: false }),
+      photo: async () => null,
+      log: () => {},
+    };
+    const booking = {
+      id: "bk_refund1", uid: "u1", serviceDate: "2026-12-14", amountRefundedCents: 800,
+      price: { totalCents: 800 }, contact: { name: "Jason Valentine", phone: "" },
+      paidWith: { brand: "visa", last4: "4242" },
+    } as never;
+    expect(await sendRefundIfRefunded(deps as never, { amountRefundedCents: 0 }, booking)).toBe("sent");
+    expect(sent[0].subject).toBe("Your $8.00 refund is on its way");
+    expect(sent[0].text).toContain("Visa ending in 4242");
+    expect(sent[0].text).toContain("Monday, December 14");
+    expect(sent[0].to).toBe("jason@example.com");
+    // Same refund again (trigger retried): no second email.
+    expect(await sendRefundIfRefunded(deps as never, { amountRefundedCents: 0 }, booking)).toBe("duplicate");
+    // No new money back: nothing to send.
+    expect(await sendRefundIfRefunded(deps as never, { amountRefundedCents: 800 }, booking)).toBe("not_applicable");
+  });
+});

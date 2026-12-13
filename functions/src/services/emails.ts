@@ -7,7 +7,7 @@
  * so nobody can use Trash Lads to email an address that isn't theirs.
  */
 import type { Booking } from "../domain/types";
-import { confirmationEmail, pickedUpEmail, pickupMovedEmail, receiptEmail, welcomeEmail, type EmailContent } from "../emails/templates";
+import { confirmationEmail, pickedUpEmail, pickupMovedEmail, receiptEmail, refundEmail, welcomeEmail, type EmailContent } from "../emails/templates";
 
 export interface OutgoingEmail extends EmailContent {
   to: string;
@@ -145,4 +145,29 @@ export async function sendPickupMovedIfMoved(
     placementStartMinutes: property?.placementStartMinutes,
   });
   return deliver(deps, `moved:${after.id}:${after.reschedules?.length ?? 0}`, "pickup_moved", user?.email, content);
+}
+
+/**
+ * Call with the booking before and after a change. Sends "your refund is on its way" each time
+ * Stripe confirms more money went back, whoever started the refund. Always sent (it's about
+ * the customer's money, so it isn't one of the optional emails).
+ */
+export async function sendRefundIfRefunded(
+  deps: EmailDeps,
+  before: Pick<Booking, "amountRefundedCents"> | undefined,
+  after: Booking,
+): Promise<EmailOutcome | "not_applicable"> {
+  const refunded = (after.amountRefundedCents ?? 0) - (before?.amountRefundedCents ?? 0);
+  if (!before || refunded <= 0 || after.customerDeletedAt) return "not_applicable";
+  const user = await deps.authUser(after.uid);
+  const content = refundEmail({
+    name: after.contact?.name || user?.name,
+    bookingId: after.id,
+    serviceDate: after.serviceDate,
+    refundedCents: refunded,
+    totalRefundedCents: after.amountRefundedCents,
+    paidCents: after.price.totalCents,
+    paidWith: after.paidWith,
+  });
+  return deliver(deps, `refund:${after.id}:${after.amountRefundedCents}`, "refund", user?.email, content);
 }
