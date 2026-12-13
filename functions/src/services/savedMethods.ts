@@ -3,7 +3,7 @@ import { AppError } from "../domain/errors";
 import type { GatewayPaymentMethod } from "../domain/ports";
 import { priceFor } from "../pricing";
 import type { Caller, Ctx } from "./context";
-import { ensureStripeCustomer } from "./customers";
+import { ensureStripeCustomer, storedCustomerId } from "./customers";
 import { requireCurrentRegistrationTerms } from "./terms";
 
 /**
@@ -50,8 +50,9 @@ export interface SavedCardView {
 
 export async function listSavedCards(ctx: Ctx, caller: Caller): Promise<SavedCardView[]> {
   const user = await ctx.store.getUser(caller.uid);
-  if (!user?.stripeCustomerId) return [];
-  const methods = await ctx.gateway.listCardPaymentMethods(user.stripeCustomerId);
+  const customerId = storedCustomerId(user, ctx.gateway.livemode);
+  if (!customerId) return [];
+  const methods = await ctx.gateway.listCardPaymentMethods(customerId);
   return methods.map(({ id, brand, last4, expMonth, expYear, wallet }: GatewayPaymentMethod) => ({ id, brand, last4, expMonth, expYear, wallet }));
 }
 
@@ -59,7 +60,8 @@ export async function removeSavedCard(ctx: Ctx, caller: Caller, input: { payment
   if (typeof input.paymentMethodId !== "string") throw new AppError("invalid-argument", "Missing card.");
   const user = await ctx.store.getUser(caller.uid);
   const pm = await ctx.gateway.retrievePaymentMethod(input.paymentMethodId);
-  if (!user?.stripeCustomerId || pm.customerId !== user.stripeCustomerId) {
+  const customerId = storedCustomerId(user, ctx.gateway.livemode);
+  if (!customerId || pm.customerId !== customerId) {
     throw new AppError("not-found", "Card not found.");
   }
   await ctx.gateway.detachPaymentMethod(pm.id);

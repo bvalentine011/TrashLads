@@ -9,7 +9,10 @@ export interface UserRecord {
   uid: string;
   email?: string;
   name?: string;
+  /** Test-mode Stripe Customer (accounts made before go-live). */
   stripeCustomerId?: string;
+  /** Live-mode Stripe Customer. Test and live customers are separate in Stripe. */
+  stripeCustomerIdLive?: string;
   registrationTerms?: TermsAcceptance;
 }
 

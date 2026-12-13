@@ -1,6 +1,7 @@
 import { AppError } from "../domain/errors";
 import type { BookingStatus } from "../domain/types";
 import type { Caller, Ctx } from "./context";
+import { storedCustomerId } from "./customers";
 
 /** Pickups that still need to happen or be paid; the customer cancels these before deleting. */
 const OPEN: BookingStatus[] = ["pending_payment", "confirmed", "in_progress"];
@@ -27,8 +28,9 @@ export async function deleteMyAccount(ctx: Ctx, caller: Caller, input: { confirm
 
   const user = await ctx.store.getUser(caller.uid);
   let cardsRemoved = 0;
-  if (user?.stripeCustomerId) {
-    for (const pm of await ctx.gateway.listCardPaymentMethods(user.stripeCustomerId, { all: true })) {
+  const customerId = storedCustomerId(user, ctx.gateway.livemode);
+  if (customerId) {
+    for (const pm of await ctx.gateway.listCardPaymentMethods(customerId, { all: true })) {
       await ctx.gateway.detachPaymentMethod(pm.id);
       cardsRemoved++;
     }

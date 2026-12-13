@@ -63,13 +63,14 @@ export class FirestoreStore implements Store {
     await this.users().doc(uid).set({ registrationTerms: { version, acceptedAt } }, { merge: true });
   }
 
-  async setStripeCustomerIdIfMissing(uid: string, customerId: string): Promise<string> {
+  async setStripeCustomerIdIfMissing(uid: string, customerId: string, live = false): Promise<string> {
+    const field = live ? "stripeCustomerIdLive" : "stripeCustomerId";
     return this.db.runTransaction(async (tx) => {
       const ref = this.users().doc(uid);
       const snap = await tx.get(ref);
-      const existing = snap.get("stripeCustomerId") as string | undefined;
+      const existing = snap.get(field) as string | undefined;
       if (existing) return existing;
-      tx.set(ref, { stripeCustomerId: customerId }, { merge: true });
+      tx.set(ref, { [field]: customerId }, { merge: true });
       return customerId;
     });
   }

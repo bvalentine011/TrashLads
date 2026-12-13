@@ -13,7 +13,7 @@ export interface Store {
    */
   recordTermsAcceptance(rec: TermsAcceptance, id?: string): Promise<void>;
   /** Atomic: saves the id only if the user has none yet; returns the id that ended up stored. */
-  setStripeCustomerIdIfMissing(uid: string, customerId: string): Promise<string>;
+  setStripeCustomerIdIfMissing(uid: string, customerId: string, live?: boolean): Promise<string>;
 
   getProperty(id: string): Promise<Property | null>;
 

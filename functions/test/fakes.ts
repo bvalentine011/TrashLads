@@ -34,10 +34,11 @@ export class MemoryStore implements Store {
     const u = this.users.get(uid)!;
     u.registrationTerms = { version, acceptedAt };
   }
-  async setStripeCustomerIdIfMissing(uid: string, id: string) {
+  async setStripeCustomerIdIfMissing(uid: string, id: string, live = false) {
     const u = this.users.get(uid)!;
-    if (!u.stripeCustomerId) u.stripeCustomerId = id;
-    return u.stripeCustomerId;
+    const field = live ? "stripeCustomerIdLive" : "stripeCustomerId";
+    if (!u[field]) u[field] = id;
+    return u[field]!;
   }
   async getProperty(id: string) { return clone(this.properties.get(id) ?? null); }
 
@@ -186,8 +187,9 @@ export class FakeGateway implements PaymentGateway {
   failNextPaymentIntent = false;
 
   private once<T>(key: string, make: () => T): T {
-    if (!this.idem.has(key)) this.idem.set(key, make());
-    return this.idem.get(key) as T;
+    const k = `${this.livemode ? "live" : "test"}:${key}`; // Stripe keeps idempotency keys per mode
+    if (!this.idem.has(k)) this.idem.set(k, make());
+    return this.idem.get(k) as T;
   }
 
   async createCustomer(_i: { uid: string }, key: string) {

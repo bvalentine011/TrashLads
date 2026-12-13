@@ -29,6 +29,21 @@ describe("saved cards", () => {
     expect(await listSavedCards(ctx, resident)).toEqual([]);
   });
 
+  it("makes a separate live-mode Customer for accounts created in test mode", async () => {
+    const { ctx, gateway, store, resident } = setup();
+    await preparePaymentElement(ctx, resident);
+    const testCus = store.users.get(resident.uid)!.stripeCustomerId!;
+    gateway.livemode = true;
+    const res = await preparePaymentElement(ctx, resident);
+    const liveCus = store.users.get(resident.uid)!.stripeCustomerIdLive!;
+    expect(liveCus).toBeTruthy();
+    expect(liveCus).not.toBe(testCus);
+    expect(res.customerSessionClientSecret).toBe(`cuss_secret_${liveCus}`);
+    expect(store.users.get(resident.uid)!.stripeCustomerId).toBe(testCus);
+    await preparePaymentElement(ctx, resident);
+    expect(store.users.get(resident.uid)!.stripeCustomerIdLive).toBe(liveCus);
+  });
+
   it("gives the checkout a CustomerSession and the server price list", async () => {
     const { ctx, resident } = setup();
     const res = await preparePaymentElement(ctx, resident);
