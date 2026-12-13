@@ -16,6 +16,7 @@ import { StripeGateway } from "./adapters/stripeGateway";
 import { resendSender } from "./adapters/resend";
 import { twilioSender } from "./adapters/twilio";
 import { announceNearby, type NearbyDeps } from "./services/nearby";
+import { alertCustomerPickupChange } from "./services/customerAlerts";
 import { alertOwnerNewBooking } from "./services/ownerAlerts";
 import { sendConfirmationIfNewlyConfirmed, sendPickedUpIfNewlyCompleted, sendPickupMovedIfMoved, sendWelcome, type EmailDeps } from "./services/emails";
 import type { Booking } from "./domain/types";
@@ -377,5 +378,28 @@ export const ownerNewBookingAlert = onDocumentUpdated(
       { ...after, id: event.params.bookingId },
     );
     logger.info("owner new-booking alert", { bookingId: event.params.bookingId, ...result });
+  },
+);
+
+/** Customer: a phone notification when their pickup is done, missed, or refunded. */
+export const customerPickupAlert = onDocumentUpdated(
+  { document: "bookings/{bookingId}", region },
+  async (event) => {
+    const before = event.data?.before.data() as Booking | undefined;
+    const after = event.data?.after.data() as Booking | undefined;
+    if (!after) return;
+    const result = await alertCustomerPickupChange(
+      {
+        async pushTokens(uid) {
+          const q = await db.collection("pushTokens").where("uid", "==", uid).get();
+          return q.docs.map((d) => String(d.get("token")));
+        },
+        sendPush: pushTo,
+        removePushTokens: removeTokens,
+      },
+      before,
+      after,
+    );
+    if (result.reason !== "no_change") logger.info("customer pickup alert", { bookingId: event.params.bookingId, ...result });
   },
 );

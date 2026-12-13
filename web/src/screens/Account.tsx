@@ -257,7 +257,7 @@ export const PUSH_HELP: Record<PushStatus, string> = {
   "not-ready": "Device notifications are coming soon. You can turn on texts below.",
 };
 
-/** Push to this device and/or a text when the Trash Lad is at the customer's community. */
+/** Push to this device (pickup updates and "nearby" heads-ups) and/or a text when the Trash Lad is at the customer's community. */
 function NearbyAlerts() {
   const { data, user } = useData();
   const [status, setStatus] = useState<PushStatus | null>(null);
@@ -312,8 +312,8 @@ function NearbyAlerts() {
   return (
     <section className="card pad stack" aria-labelledby="nearby-h">
       <div>
-        <h2 id="nearby-h" className="sec-title">When your Trash Lad is nearby</h2>
-        <p className="muted small" style={{ marginTop: ".25rem" }}>Get a heads-up when your Trash Lad is at your community, so you can set your bags out or book a pickup.</p>
+        <h2 id="nearby-h" className="sec-title">Phone notifications</h2>
+        <p className="muted small" style={{ marginTop: ".25rem" }}>Know right away when your trash is picked up, if a pickup is missed, or when a refund is on its way. You'll also get a heads-up when your Trash Lad is at your community.</p>
       </div>
       <ul className="toggles">
         <li>
