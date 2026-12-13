@@ -30,10 +30,12 @@ jobs:
           [ -n "$STRIPE_SECRET_KEY" ] || missing="$missing STRIPE_SECRET_KEY"
           if [ -n "$missing" ]; then echo "::error::Add these in Settings → Secrets and variables → Actions:$missing"; exit 1; fi
           if [ "$(jq -r .projects.default .firebaserc)" = "your-firebase-project-id" ]; then echo "::error::Set your Firebase project id in .firebaserc"; exit 1; fi
-          # Test mode only. Going live means deliberately changing this line (see docs/PAYMENTS.md).
+          # Live since Dec 2026 (owner approved go-live). The server still refuses a live key
+          # unless every go-live gate in functions/.env is set (see docs/PAYMENTS.md).
           case "$STRIPE_SECRET_KEY" in
-            sk_test_*|rk_test_*) echo "Stripe key is a test key." ;;
-            *) echo "::error::STRIPE_SECRET_KEY must be a test key (sk_test_…) until go-live."; exit 1 ;;
+            sk_live_*|rk_live_*) echo "Stripe key is a live key." ;;
+            sk_test_*|rk_test_*) echo "::warning::STRIPE_SECRET_KEY is a test key, but the website uses the live publishable key." ;;
+            *) echo "::error::STRIPE_SECRET_KEY doesn't look like a Stripe secret key."; exit 1 ;;
           esac
 
       - uses: actions/setup-node@v4

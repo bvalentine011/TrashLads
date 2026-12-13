@@ -4,7 +4,7 @@ This package adds card payments to Trash Lad: credit and debit cards, Apple Pay 
 
 The browser only collects card details, and Stripe holds them. Every decision that involves money runs on the server: price, capacity, terms, booking confirmation and refunds. No card numbers ever touch Firebase.
 
-Payments run in **Stripe test mode** only. The server refuses a live key until every go-live step below is done and recorded.
+Payments run in **Stripe live mode** (owner approved go-live Dec 12, 2026). App Check is enforced; the server still refuses a live key if any gate below is unset.
 
 ## What's inside
 
