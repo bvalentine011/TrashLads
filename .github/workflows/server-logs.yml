@@ -31,7 +31,7 @@ jobs:
           gcloud logging read \
             "resource.type=\"cloud_run_revision\" AND severity>=WARNING AND timestamp>=\"$(date -u -d "-${MINUTES:-60} min" +%Y-%m-%dT%H:%M:%SZ)\"" \
             --project trash-lads-4391d --limit 80 --order asc \
-            --format='value(timestamp, resource.labels.service_name, severity, textPayload, jsonPayload.message, httpRequest.status, httpRequest.requestUrl)'
+            --format='value(timestamp, resource.labels.service_name, severity, textPayload, jsonPayload.message, jsonPayload.error, httpRequest.status, httpRequest.requestUrl)'
           echo "---- requests ----"
           gcloud logging read \
             "resource.type=\"cloud_run_revision\" AND httpRequest.requestUrl:* AND timestamp>=\"$(date -u -d "-${MINUTES:-60} min" +%Y-%m-%dT%H:%M:%SZ)\"" \
