@@ -458,3 +458,5 @@ dialog::backdrop { background: rgb(16 42 38 / .55); }
 .reason-picks .pick.on { background: var(--forest); border-color: var(--forest); color: var(--paper); }
 .reason-picks .pick:focus-visible { outline: 3px solid var(--hivis); outline-offset: 2px; }
 .danger-zone { border-top: 1px solid var(--line-soft, #e3e8e1); padding-top: .9rem; }
+.community-addr { color: var(--forest); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; justify-self: start; }
+.link-btn { justify-self: start; padding: 0; border: 0; background: none; color: var(--moss); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }

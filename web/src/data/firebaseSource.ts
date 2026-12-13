@@ -182,9 +182,9 @@ export function createFirebaseSource(): DataSource {
     },
 
     async ownerSaveProperty(p: PropertyInput) {
-      const problem = checkCommunity(p.name, p.placementStartMinutes);
+      const problem = checkCommunity(p.name, p.placementStartMinutes, p.address);
       if (problem) throw new Error(problem);
-      const fields = { name: p.name.trim(), placementStartMinutes: p.placementStartMinutes, enabled: p.enabled, approved: true };
+      const fields = { name: p.name.trim(), address: (p.address ?? "").trim(), placementStartMinutes: p.placementStartMinutes, enabled: p.enabled, approved: true };
       if (p.id) {
         await updateDoc(doc(db, "properties", p.id), fields);
         return p.id;

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Dialog } from "../components/ui";
-import { BAGS_OUT_EARLIEST, BAGS_OUT_LATEST, checkCommunity } from "../data/communities";
+import { ADDRESS_MAX, BAGS_OUT_EARLIEST, BAGS_OUT_LATEST, checkCommunity, directionsUrl } from "../data/communities";
 import { useData } from "../data/DataContext";
 import { clock } from "../data/rules";
 import type { PropertyInput } from "../data/source";
@@ -28,7 +28,7 @@ export function OwnerCommunities() {
     setBusyId(p.id);
     setError(null);
     try {
-      await data.ownerSaveProperty({ id: p.id, name: p.name, placementStartMinutes: p.placementStartMinutes ?? DEFAULT_TIME, enabled: !p.enabled });
+      await data.ownerSaveProperty({ ...toInput(p), enabled: !p.enabled });
       setFlash(p.enabled ? `${p.name} is paused. It's hidden from the booking page.` : `${p.name} is taking bookings again.`);
       load();
     } catch (e) {
@@ -49,7 +49,7 @@ export function OwnerCommunities() {
           <h1 className="page-title">Communities</h1>
           <p className="page-sub">Changes show on the booking page right away.</p>
         </div>
-        <button className="btn btn-primary" onClick={() => setEditing({ name: "", placementStartMinutes: DEFAULT_TIME, enabled: true })}>Add community</button>
+        <button className="btn btn-primary" onClick={() => setEditing({ name: "", address: "", placementStartMinutes: DEFAULT_TIME, enabled: true })}>Add community</button>
       </div>
 
       {flash && <p className="note" role="status">{flash}</p>}
@@ -92,7 +92,7 @@ export function OwnerCommunities() {
 }
 
 function toInput(p: Property): PropertyInput {
-  return { id: p.id, name: p.name, placementStartMinutes: p.placementStartMinutes ?? DEFAULT_TIME, enabled: p.enabled };
+  return { id: p.id, name: p.name, address: p.address ?? "", placementStartMinutes: p.placementStartMinutes ?? DEFAULT_TIME, enabled: p.enabled };
 }
 
 function Row({ p, busy, onEdit, onToggle }: { p: Property; busy: boolean; onEdit: () => void; onToggle: () => void }) {
@@ -100,6 +100,11 @@ function Row({ p, busy, onEdit, onToggle }: { p: Property; busy: boolean; onEdit
     <div className={`card community-row${p.enabled ? "" : " paused"}`}>
       <div className="community-main">
         <strong className="community-name">{p.name}</strong>
+        {p.address ? (
+          <a className="community-addr small" href={directionsUrl(p.address)} target="_blank" rel="noopener noreferrer">{p.address}</a>
+        ) : (
+          <button type="button" className="link-btn small" onClick={onEdit}>Add address</button>
+        )}
         <span className="muted small">Bags out by {clock(p.placementStartMinutes ?? DEFAULT_TIME)}</span>
       </div>
       <div className="row">
@@ -142,7 +147,7 @@ function EditDialog({ value, onClose, onSaved }: { value: PropertyInput | null; 
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!f) return;
-    const problem = checkCommunity(f.name, f.placementStartMinutes);
+    const problem = checkCommunity(f.name, f.placementStartMinutes, f.address);
     if (problem) return setError(problem);
     setBusy(true);
     setError(null);
@@ -164,6 +169,11 @@ function EditDialog({ value, onClose, onSaved }: { value: PropertyInput | null; 
           <div className="field">
             <label htmlFor="c-name">Name</label>
             <input id="c-name" className="input" value={f.name} maxLength={60} autoFocus={isNew} placeholder="Like Cassia Lane or Raines House" onChange={(e) => setF({ ...f, name: e.target.value })} />
+          </div>
+          <div className="field">
+            <label htmlFor="c-addr">Address <span className="muted small">(optional)</span></label>
+            <input id="c-addr" className="input" value={f.address ?? ""} maxLength={ADDRESS_MAX} autoComplete="street-address" placeholder="Street, city, state, ZIP" onChange={(e) => setF({ ...f, address: e.target.value })} />
+            <p className="hint">Tap it on your Places list for directions.</p>
           </div>
           <div className="field">
             <label htmlFor="c-time">Bags out by</label>

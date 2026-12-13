@@ -11,7 +11,7 @@ import type { Booking, BookingDraft, DiscountCode, BookingStatus, NightTotals, P
  */
 
 const PROPERTIES: Property[] = [
-  { id: "sample-commons", name: "Sample Commons", approved: true, enabled: true, buildings: [{ label: "Building A" }, { label: "Building B", units: ["101", "102", "103", "201", "202", "203", "204", "207"] }] },
+  { id: "sample-commons", name: "Sample Commons", address: "100 Sample Way, Raleigh, NC 27601", approved: true, enabled: true, buildings: [{ label: "Building A" }, { label: "Building B", units: ["101", "102", "103", "201", "202", "203", "204", "207"] }] },
   { id: "example-lofts", name: "Example Lofts", approved: true, enabled: true, placementStartMinutes: 17 * 60 + 30, buildings: [{ label: "North" }, { label: "South" }] },
   { id: "placeholder-pointe", name: "Placeholder Pointe", approved: true, enabled: true },
 ];
@@ -434,16 +434,16 @@ export function createDemoSource(): DataSource {
     async ownerSaveProperty(p: PropertyInput) {
       owner();
       await wait();
-      const problem = checkCommunity(p.name, p.placementStartMinutes);
+      const problem = checkCommunity(p.name, p.placementStartMinutes, p.address);
       if (problem) throw new Error(problem);
       const existing = p.id ? PROPERTIES.find((x) => x.id === p.id) : undefined;
       if (existing) {
-        Object.assign(existing, { name: p.name.trim(), placementStartMinutes: p.placementStartMinutes, enabled: p.enabled });
+        Object.assign(existing, { name: p.name.trim(), address: (p.address ?? "").trim(), placementStartMinutes: p.placementStartMinutes, enabled: p.enabled });
         return existing.id;
       }
       let id = slugFor(p.name);
       for (let i = 2; PROPERTIES.some((x) => x.id === id); i++) id = `${slugFor(p.name)}-${i}`;
-      PROPERTIES.push({ id, name: p.name.trim(), placementStartMinutes: p.placementStartMinutes, enabled: p.enabled, approved: true, buildings: [] });
+      PROPERTIES.push({ id, name: p.name.trim(), address: (p.address ?? "").trim(), placementStartMinutes: p.placementStartMinutes, enabled: p.enabled, approved: true, buildings: [] });
       return id;
     },
     async ownerDeleteProperty(pid: string) {

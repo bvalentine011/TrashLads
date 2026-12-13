@@ -103,6 +103,8 @@ export interface DataSource {
 export interface PropertyInput {
   id?: string;
   name: string;
+  /** Street address, like "1200 Cassia Ln, Raleigh, NC 27607". Optional. */
+  address?: string;
   placementStartMinutes: number;
   enabled: boolean;
 }

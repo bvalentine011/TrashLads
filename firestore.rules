@@ -10,6 +10,7 @@ service cloud.firestore {
     function isOwner() { return signedIn() && request.auth.token.owner == true; }
     function validCommunity(d) {
       return d.name is string && d.name.size() >= 2 && d.name.size() <= 60
+        && (!('address' in d) || (d.address is string && d.address.size() <= 150))
         && d.enabled is bool && d.approved is bool
         && (!('placementStartMinutes' in d) || (d.placementStartMinutes is int && d.placementStartMinutes >= 960 && d.placementStartMinutes <= 1080))
         && (!('buildings' in d) || d.buildings is list)

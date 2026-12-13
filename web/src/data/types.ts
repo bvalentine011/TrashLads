@@ -29,6 +29,8 @@ export interface Property {
   name: string;
   approved: boolean;
   enabled: boolean;
+  /** Street address, for the owner's records and directions. */
+  address?: string;
   /** Earliest time bags may go out, minutes after midnight. Defaults to 5 PM. */
   placementStartMinutes?: number;
   buildings?: { label: string; units?: string[] }[];
