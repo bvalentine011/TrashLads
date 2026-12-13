@@ -314,6 +314,9 @@ export function createDemoSource(): DataSource {
       return b.id;
     },
 
+    watchRange(from, to, cb) {
+      return watch(() => [...bookings.values()].filter((b) => b.serviceDate >= from && b.serviceDate <= to).map((b) => ({ ...b })), cb);
+    },
     watchNight(date, cb) {
       return watch(() => [...bookings.values()].filter((b) => b.serviceDate === date).map((b) => ({ ...b })), cb);
     },

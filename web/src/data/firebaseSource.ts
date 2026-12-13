@@ -274,6 +274,11 @@ export function createFirebaseSource(): DataSource {
       );
     },
 
+    watchRange(from, to, cb) {
+      const q = query(collection(db, "bookings"), where("serviceDate", ">=", from), where("serviceDate", "<=", to));
+      return onSnapshot(q, (s) => cb(s.docs.map((d) => d.data() as Booking)));
+    },
+
     watchNight(date, cb) {
       return onSnapshot(query(collection(db, "bookings"), where("serviceDate", "==", date)), (s) => cb(s.docs.map((d) => d.data() as Booking)));
     },

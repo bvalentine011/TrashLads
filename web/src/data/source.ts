@@ -62,6 +62,8 @@ export interface DataSource {
 
   // Owner
   watchNight(date: string, cb: (b: Booking[]) => void): Unsubscribe;
+  /** Owner: every booking with a pickup date from `from` to `to` (inclusive). */
+  watchRange(from: string, to: string, cb: (b: Booking[]) => void): Unsubscribe;
   ownerSetStatus(bookingId: string, status: BookingStatus, note?: string): Promise<void>;
   /** Completes a stop. A photo (JPEG data URL) is required. */
   ownerCompleteWithPhoto(bookingId: string, photoDataUrl: string): Promise<void>;

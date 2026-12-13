@@ -4,7 +4,7 @@ import { PickupPhoto } from "../components/PickupPhoto";
 import { compressPhoto } from "../data/photo";
 import { Dialog, Load, Plate, shortRef, StatusBadge } from "../components/ui";
 import { useData, useLive } from "../data/DataContext";
-import { CAPACITY, clock, easternNow, formatDate, loadLabel, money, SCHEDULE } from "../data/rules";
+import { addDays, clock, easternNow, formatDate, loadLabel, money, SCHEDULE, weekday } from "../data/rules";
 import type { Booking, BookingStatus, Property, RefundRequest } from "../data/types";
 import type { PushStatus } from "../data/push";
 import { PUSH_HELP } from "./Account";
@@ -18,10 +18,34 @@ function floorOf(unit: string): string | null {
   return m[1].length >= 3 ? m[1].slice(0, -2) : m[1].length === 1 ? m[1] : null;
 }
 
+/** Monday of the week that contains this date. */
+function mondayOf(iso: string): string {
+  const wd = weekday(iso);
+  return addDays(iso, wd === 0 ? -6 : 1 - wd);
+}
+
+/** On weekends there's nothing left this week, so open on next week. */
+function defaultWeek(today: string): string {
+  const wd = weekday(today);
+  return wd === 6 || wd === 0 ? addDays(mondayOf(today), 7) : mondayOf(today);
+}
+
+function weekLabel(monday: string, today: string): string {
+  const current = mondayOf(today);
+  if (monday === current) return "This week";
+  if (monday === addDays(current, 7)) return "Next week";
+  if (monday === addDays(current, -7)) return "Last week";
+  return `Week of ${formatDate(monday, "short")}`;
+}
+
+const netCents = (b: Booking) => b.price.totalCents - b.amountRefundedCents;
+
 export function Owner() {
   const { data } = useData();
-  const [date, setDate] = useState(easternNow().date);
-  const night = useLive<Booking[]>((cb) => data.watchNight(date, cb), [data, date]) ?? [];
+  const today = easternNow().date;
+  const [monday, setMonday] = useState(() => defaultWeek(today));
+  const sunday = addDays(monday, 6);
+  const week = useLive<Booking[]>((cb) => data.watchRange(monday, sunday, cb), [data, monday]);
   const refunds = useLive<RefundRequest[]>((cb) => data.watchRefundQueue(cb), [data]) ?? [];
   const [properties, setProperties] = useState<Property[]>([]);
   const [open, setOpen] = useState<Booking | null>(null);
@@ -29,36 +53,36 @@ export function Owner() {
   const [completing, setCompleting] = useState<Booking | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  useEffect(() => setToggled({}), [monday]);
   useEffect(() => {
-    data.listProperties().then(setProperties).catch(() => {});
+    // The owner list includes paused and deleted communities, so every booking shows a real name.
+    data.ownerListProperties().then(setProperties).catch(() => data.listProperties().then(setProperties).catch(() => {}));
   }, [data]);
-  const propName = (id: string) => properties.find((p) => p.id === id)?.name ?? id;
+  const propName = (id: string) => properties.find((p) => p.id === id)?.name ?? "Community";
 
-  const counts = useMemo(() => {
-    const c = { pending_payment: 0, confirmed: 0, in_progress: 0, completed: 0, missed: 0, canceled: 0 } as Record<string, number>;
-    for (const b of night) c[b.status] = (c[b.status] ?? 0) + 1;
-    return c;
-  }, [night]);
-  const active = night.filter((b) => ON_ROUTE.includes(b.status) || b.status === "pending_payment");
-  const stops = active.length;
-  const bags = active.reduce((s, b) => s + b.bagCount, 0);
-  const booked = night.filter((b) => b.paidAt && b.status !== "canceled").reduce((s, b) => s + b.price.totalCents - b.amountRefundedCents, 0);
-  const done = night.filter((b) => b.status === "completed").reduce((s, b) => s + b.price.totalCents - b.amountRefundedCents, 0);
+  const all = (week ?? []).filter((b) => b.status !== "expired" && b.status !== "payment_failed");
+  const days = useMemo(() => {
+    const out: { date: string; list: Booking[] }[] = [];
+    for (let i = 0; i < 7; i++) {
+      const date = addDays(monday, i);
+      const list = all.filter((b) => b.serviceDate === date);
+      if (i < 5 || list.length) out.push({ date, list });
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [week, monday]);
+
+  const onRoute = all.filter((b) => ON_ROUTE.includes(b.status));
+  const weekStops = onRoute.length;
+  const weekBags = onRoute.reduce((s, b) => s + b.bagCount, 0);
+  const weekDone = onRoute.filter((b) => b.status === "completed").length;
+  const weekPaid = all.filter((b) => b.paidAt && b.status !== "canceled").reduce((s, b) => s + netCents(b), 0);
   const pendingRefunds = refunds.filter((r) => r.status === "pending_review");
 
-  const routeGroups = useMemo(() => {
-    const byProp = new Map<string, Map<string, Map<string, Booking[]>>>();
-    for (const b of [...night].sort((a, b) => a.unitLabel.localeCompare(b.unitLabel, undefined, { numeric: true }))) {
-      if (b.status === "pending_payment" || b.status === "expired" || b.status === "payment_failed") continue;
-      const bl = byProp.get(b.propertyId) ?? new Map();
-      const fl = bl.get(b.buildingLabel || "No building") ?? new Map();
-      const key = floorOf(b.unitLabel) ?? "?";
-      fl.set(key, [...(fl.get(key) ?? []), b]);
-      bl.set(b.buildingLabel || "No building", fl);
-      byProp.set(b.propertyId, bl);
-    }
-    return byProp;
-  }, [night]);
+  // Tonight opens by itself; in other weeks, the first night with pickups does.
+  const autoOpen = days.some((d) => d.date === today) ? today : days.find((d) => d.list.some((b) => ON_ROUTE.includes(b.status)))?.date;
+  const isOpen = (date: string) => toggled[date] ?? date === autoOpen;
 
   async function act(fn: () => Promise<unknown>, id: string) {
     setBusyId(id);
@@ -72,62 +96,28 @@ export function Owner() {
     }
   }
 
-  const seg = (k: string, v: number) => (v > 0 ? <span key={k} className={`seg-${k}`} style={{ flexGrow: v }} /> : null);
-  const legend: [string, string, number][] = [
-    ["pend", "Awaiting payment", counts.pending_payment],
-    ["conf", "Confirmed", counts.confirmed],
-    ["route", "On route", counts.in_progress],
-    ["done", "Completed", counts.completed],
-    ["miss", "Missed", counts.missed],
-  ];
-
+  const current = mondayOf(today);
   return (
-    <div className="stack" style={{ gap: "1.5rem" }}>
+    <div className="stack" style={{ gap: "1.25rem" }}>
       <div className="page-head" style={{ marginBottom: 0 }}>
         <div>
-          <h1 className="page-title">{date === easternNow().date ? "Tonight" : formatDate(date)}</h1>
-          <p className="page-sub">{formatDate(date)}, {clock(SCHEDULE.windowStartMinutes)}–{clock(SCHEDULE.windowEndMinutes)}</p>
+          <h1 className="page-title">{weekLabel(monday, today)}</h1>
+          <p className="page-sub">{`${formatDate(monday, "short")} – ${formatDate(addDays(monday, 4), "short")}, pickups ${clock(SCHEDULE.windowStartMinutes)}–${clock(SCHEDULE.windowEndMinutes)}`}</p>
         </div>
-        <div className="row">
-          <label className="sr-only" htmlFor="night">Night</label>
-          <input id="night" type="date" className="input" style={{ width: "auto" }} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
-          <button className="btn btn-primary" disabled={!counts.confirmed || busyId === "start"} onClick={() => act(() => data.ownerStartNight(date), "start")}>
-            {counts.in_progress && !counts.confirmed ? "Route started" : "Start route"}
-          </button>
+        <div className="week-nav" role="group" aria-label="Choose a week">
+          <button className="btn btn-outline btn-sm" aria-label="Previous week" onClick={() => setMonday(addDays(monday, -7))}>‹</button>
+          {monday !== current && <button className="btn btn-outline btn-sm" onClick={() => setMonday(current)}>This week</button>}
+          <button className="btn btn-outline btn-sm" aria-label="Next week" onClick={() => setMonday(addDays(monday, 7))}>›</button>
         </div>
       </div>
 
       {error && <p className="alert" role="alert">{error}</p>}
 
-      <OwnerPhoneAlerts />
-
-      <NearbyButton properties={properties.filter((p) => p.enabled)} />
-
-      <section aria-label="Night summary" className="card board">
-        <div className="board-main">
-          <p className="muted" style={{ fontWeight: 700 }}><span className="board-n" style={{ color: "var(--forest)" }}>{stops}</span>{stops === 1 ? "stop" : "stops"} booked</p>
-          <div className="stack-bar" aria-hidden>{legend.map(([k, , v]) => seg(k, v))}</div>
-          <dl className="legend">
-            {legend.map(([k, label, v]) => (
-              <div key={k}><dt><span className={`sw seg-${k}`} aria-hidden />{label}</dt><dd>{v}</dd></div>
-            ))}
-            <div><dt>Canceled</dt><dd>{counts.canceled}</dd></div>
-          </dl>
-        </div>
-        <div className="board-side">
-          {([["Stops", stops, CAPACITY.maxStopsPerNight], ["Bags", bags, CAPACITY.maxBagsPerNight]] as const).map(([label, v, max]) => (
-            <div key={label}>
-              <p className="cap-row"><span>{label}</span><span className="cap-v">{v}<span className="muted small" style={{ fontWeight: 500 }}> of {max}</span></span></p>
-              <div className={`meter${v >= max ? " full" : ""}`} role="meter" aria-label={`${label}: ${v} of ${max}`} aria-valuenow={v} aria-valuemin={0} aria-valuemax={max}>
-                <span style={{ width: `${Math.min(100, Math.round((v / max) * 100))}%` }} />
-              </div>
-            </div>
-          ))}
-          <div className="money">
-            <div><p className="muted small">Paid, net of refunds</p><p className="v">{money(booked)}</p></div>
-            <div><p className="muted small">From completed stops</p><p className="v">{money(done)}</p></div>
-          </div>
-        </div>
+      <section className="week-stats" aria-label="Week summary">
+        <div><p className="k">Stops</p><p className="v">{weekStops}</p></div>
+        <div><p className="k">Bags</p><p className="v">{weekBags}</p></div>
+        <div><p className="k">Done</p><p className="v">{weekDone}<span className="of"> of {weekStops}</span></p></div>
+        <div><p className="k">Paid</p><p className="v">{money(weekPaid)}</p></div>
       </section>
 
       {pendingRefunds.length > 0 && (
@@ -137,72 +127,182 @@ export function Owner() {
         </Link>
       )}
 
-      {routeGroups.size === 0 ? (
-        <div className="card empty"><p>No pickups this night</p><p>Bookings appear here as soon as they're paid.</p></div>
+      {week === undefined ? (
+        <p className="muted">Loading the week…</p>
       ) : (
-        <div className="route">
-          {[...routeGroups].map(([pid, buildings]) => {
-            const all = [...buildings.values()].flatMap((f) => [...f.values()].flat()).filter((b) => b.status !== "canceled");
+        <ul className="days">
+          {days.map(({ date, list }) => {
+            const stops = list.filter((b) => ON_ROUTE.includes(b.status));
+            const bags = stops.reduce((s, b) => s + b.bagCount, 0);
+            const done = stops.filter((b) => b.status === "completed").length;
+            const missed = stops.filter((b) => b.status === "missed").length;
+            const toDo = stops.filter((b) => b.status === "confirmed" || b.status === "in_progress").length;
+            const confirmed = stops.filter((b) => b.status === "confirmed").length;
+            const waiting = list.filter((b) => b.status === "pending_payment").length;
+            const canceled = list.filter((b) => b.status === "canceled").length;
+            const expanded = stops.length > 0 && isOpen(date);
+            const isToday = date === today;
+            const past = date < today;
             return (
-              <section key={pid} className="route-prop" aria-label={propName(pid)}>
-                <h2>{propName(pid)} <small>{all.length} stop{all.length === 1 ? "" : "s"}, {all.reduce((s, b) => s + b.bagCount, 0)} bags{all.some((b) => b.boxes) ? `, ${all.filter((b) => b.boxes).length} with boxes` : ""}</small></h2>
-                {[...buildings].map(([bname, floors]) => (
-                  <div key={bname} className="bldg">
-                    <h3>{bname}</h3>
-                    {[...floors].sort(([a], [b]) => (a === "?" ? 1 : b === "?" ? -1 : Number(a) - Number(b))).map(([floor, list]) => (
-                      <div key={floor} className="floor">
-                        <p className="floor-k">{floor === "?" ? "Floor not known" : `Floor ${floor}`}</p>
-                        <ul className="stops">
-                          {list.map((b) => (
-                            <li key={b.id}>
-                              <div className={`stop${b.status === "canceled" ? " dim" : ""}`}>
-                                <div className="stop-main">
-                                  <Plate unit={b.unitLabel} small onClick={() => setOpen(b)} label={`Open unit ${b.unitLabel}`} />
-                                  <button className="btn-reset" style={{ textAlign: "left", flex: 1, minWidth: 0 }} onClick={() => setOpen(b)}>
-                                    <span className="row" style={{ gap: ".5rem" }}>
-                                      <StatusBadge status={b.status} />
-                                      {b.locationUnverified && <span className="badge pending_review">Check unit</span>}
-                                      {b.refundState !== "none" && <span className="badge">{b.refundState === "full" ? "Refunded" : "Part refunded"}</span>}
-                                    </span>
-                                    <span className="meta" style={{ marginTop: ".25rem" }}>
-                                      <span className="ref-sm">{shortRef(b.id)}</span>
-                                      <Load bags={b.bagCount} boxes={b.boxes} small />
-                                      <span>{money(b.price.totalCents)}</span>
-                                    </span>
-                                    {b.instructions && <span className="stop-note" style={{ display: "block" }}>“{b.instructions}”</span>}
-                                  </button>
-                                </div>
-                                <div className="stop-actions">
-                                  {(b.status === "confirmed" || b.status === "in_progress") && (
-                                    <>
-                                      <button className="btn btn-dark btn-sm" disabled={busyId === b.id} onClick={() => setCompleting(b)}><CameraIcon /> Photo &amp; complete</button>
-                                      <button className="btn btn-outline btn-sm" disabled={busyId === b.id} onClick={() => setMissing(b)}>Missed</button>
-                                    </>
-                                  )}
-                                  {b.status === "completed" && b.photo && (
-                                    <button className="btn btn-outline btn-sm" onClick={() => setOpen(b)}>See photo</button>
-                                  )}
-                                  {(b.status === "completed" || b.status === "missed") && (
-                                    <button className="btn btn-outline btn-sm" disabled={busyId === b.id} onClick={() => act(() => data.ownerSetStatus(b.id, "confirmed"), b.id)}>Undo</button>
-                                  )}
-                                </div>
-                              </div>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    ))}
+              <li key={date} className={`day${isToday ? " today" : ""}${stops.length ? "" : " day-none"}${past ? " past" : ""}`}>
+                {!stops.length ? (
+                  <div className="day-head day-head-empty">
+                    <span className="day-date"><b>{formatDate(date, "day").split(",")[0]}</b><span>{formatDate(date, "short")}</span></span>
+                    <span className="muted">No pickups{isToday ? " tonight" : ""}{waiting ? `, ${waiting} waiting on payment` : ""}</span>
                   </div>
-                ))}
-              </section>
+                ) : (
+                <button
+                  className="day-head btn-reset"
+                  aria-expanded={stops.length ? expanded : undefined}
+                  disabled={!stops.length}
+                  onClick={() => setToggled({ ...toggled, [date]: !expanded })}
+                >
+                  <span className="day-date">
+                    <b>{formatDate(date, "day").split(",")[0]}</b>
+                    <span>{formatDate(date, "short")}</span>
+                  </span>
+                  <span className="day-sum">
+                    {stops.length ? (
+                      <>
+                        <b>{stops.length} {stops.length === 1 ? "stop" : "stops"}</b>{`, ${bags} ${bags === 1 ? "bag" : "bags"}`}
+                        {isToday && <span className="tag-tonight">Tonight</span>}
+                        <span className="day-sub">
+                          {toDo ? `${toDo} to do` : done === stops.length ? "All done" : ""}
+                          {done && toDo ? `, ${done} done` : ""}
+                          {missed ? `, ${missed} missed` : ""}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="muted">No pickups{isToday ? " tonight" : ""}</span>
+                    )}
+                  </span>
+                  {stops.length > 0 && (
+                    <span className="day-progress" aria-hidden="true">
+                      <span className="bar"><span style={{ width: `${Math.round(((done + missed) / stops.length) * 100)}%` }} /></span>
+                      <span className="chev">{expanded ? "▴" : "▾"}</span>
+                    </span>
+                  )}
+                </button>
+                )}
+                {expanded && (
+                  <div className="day-body">
+                    <div className="day-actions">
+                      {confirmed > 0 && !past && (
+                        <button className="btn btn-primary btn-sm" disabled={busyId === `start-${date}`} onClick={() => act(() => data.ownerStartNight(date), `start-${date}`)}>
+                          Start route
+                        </button>
+                      )}
+                      {waiting > 0 && <span className="muted small">{waiting} waiting on payment</span>}
+                      {canceled > 0 && <span className="muted small">{canceled} canceled</span>}
+                    </div>
+                    <DayRoute
+                      list={list}
+                      propName={propName}
+                      busyId={busyId}
+                      onOpen={setOpen}
+                      onComplete={setCompleting}
+                      onMissed={setMissing}
+                      onUndo={(b) => act(() => data.ownerSetStatus(b.id, "confirmed"), b.id)}
+                    />
+                  </div>
+                )}
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
+
+      <NearbyButton properties={properties.filter((p) => p.enabled && !p.deleted)} />
+      <OwnerPhoneAlerts />
 
       <StopDialog booking={open} propertyName={open ? propName(open.propertyId) : ""} onClose={() => setOpen(null)} />
       <MissedDialog booking={missing} onClose={() => setMissing(null)} />
       <CompleteDialog booking={completing} onClose={() => setCompleting(null)} />
+    </div>
+  );
+}
+
+/** One night's stops, grouped community → building → floor, in walking order. */
+function DayRoute({ list, propName, busyId, onOpen, onComplete, onMissed, onUndo }: {
+  list: Booking[];
+  propName: (id: string) => string;
+  busyId: string | null;
+  onOpen: (b: Booking) => void;
+  onComplete: (b: Booking) => void;
+  onMissed: (b: Booking) => void;
+  onUndo: (b: Booking) => void;
+}) {
+  const groups = useMemo(() => {
+    const byProp = new Map<string, Map<string, Map<string, Booking[]>>>();
+    for (const b of [...list].sort((a, b) => a.unitLabel.localeCompare(b.unitLabel, undefined, { numeric: true }))) {
+      if (!ON_ROUTE.includes(b.status)) continue;
+      const bl = byProp.get(b.propertyId) ?? new Map();
+      const fl = bl.get(b.buildingLabel || "No building") ?? new Map();
+      const key = floorOf(b.unitLabel) ?? "?";
+      fl.set(key, [...(fl.get(key) ?? []), b]);
+      bl.set(b.buildingLabel || "No building", fl);
+      byProp.set(b.propertyId, bl);
+    }
+    return byProp;
+  }, [list]);
+
+  return (
+    <div className="route">
+      {[...groups].map(([pid, buildings]) => {
+        const stops = [...buildings.values()].flatMap((f) => [...f.values()].flat());
+        const bags = stops.reduce((s, b) => s + b.bagCount, 0);
+        return (
+          <section key={pid} className="route-prop" aria-label={propName(pid)}>
+            <h3 className="route-prop-h">{propName(pid)} <small>{stops.length} {stops.length === 1 ? "stop" : "stops"}, {bags} {bags === 1 ? "bag" : "bags"}{stops.some((b) => b.boxes) ? `, ${stops.filter((b) => b.boxes).length} with boxes` : ""}</small></h3>
+            {[...buildings].map(([bname, floors]) => (
+              <div key={bname} className="bldg">
+                <h4>{bname}</h4>
+                {[...floors].sort(([a], [b]) => (a === "?" ? 1 : b === "?" ? -1 : Number(a) - Number(b))).map(([floor, stopsOnFloor]) => (
+                  <div key={floor} className="floor">
+                    <p className="floor-k">{floor === "?" ? "Floor not known" : `Floor ${floor}`}</p>
+                    <ul className="stops">
+                      {stopsOnFloor.map((b) => (
+                        <li key={b.id}>
+                          <div className="stop">
+                            <div className="stop-main">
+                              <Plate unit={b.unitLabel} small onClick={() => onOpen(b)} label={`Open unit ${b.unitLabel}`} />
+                              <button className="btn-reset" style={{ textAlign: "left", flex: 1, minWidth: 0 }} onClick={() => onOpen(b)}>
+                                <span className="row" style={{ gap: ".5rem" }}>
+                                  <StatusBadge status={b.status} />
+                                  {b.locationUnverified && <span className="badge pending_review">Check unit</span>}
+                                  {b.refundState !== "none" && <span className="badge">{b.refundState === "full" ? "Refunded" : "Part refunded"}</span>}
+                                </span>
+                                <span className="meta" style={{ marginTop: ".25rem" }}>
+                                  <span className="ref-sm">{shortRef(b.id)}</span>
+                                  <Load bags={b.bagCount} boxes={b.boxes} small />
+                                  <span>{money(b.price.totalCents)}</span>
+                                </span>
+                                {b.instructions && <span className="stop-note" style={{ display: "block" }}>“{b.instructions}”</span>}
+                              </button>
+                            </div>
+                            <div className="stop-actions">
+                              {(b.status === "confirmed" || b.status === "in_progress") && (
+                                <>
+                                  <button className="btn btn-dark btn-sm" disabled={busyId === b.id} onClick={() => onComplete(b)}><CameraIcon /> Photo &amp; complete</button>
+                                  <button className="btn btn-outline btn-sm" disabled={busyId === b.id} onClick={() => onMissed(b)}>Missed</button>
+                                </>
+                              )}
+                              {b.status === "completed" && b.photo && <button className="btn btn-outline btn-sm" onClick={() => onOpen(b)}>See photo</button>}
+                              {(b.status === "completed" || b.status === "missed") && (
+                                <button className="btn btn-outline btn-sm" disabled={busyId === b.id} onClick={() => onUndo(b)}>Undo</button>
+                              )}
+                            </div>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </section>
+        );
+      })}
     </div>
   );
 }
@@ -247,6 +347,7 @@ function StopDialog({ booking, propertyName, onClose }: { booking: Booking | nul
     <Dialog open onClose={onClose} title={`Unit ${booking.unitLabel}`}>
       <div className="row"><StatusBadge status={booking.status} /><span className="muted small">{shortRef(booking.id)}</span></div>
       <dl className="facts" style={{ marginTop: 0, paddingTop: 0, borderTop: 0 }}>
+        <div><dt>Pickup night</dt><dd>{formatDate(booking.serviceDate)}, {clock(SCHEDULE.windowStartMinutes)}–{clock(SCHEDULE.windowEndMinutes)}</dd></div>
         <div><dt>Where</dt><dd>{propertyName}, {booking.buildingLabel || "no building"}{booking.locationUnverified ? " (not on the community's unit list)" : ""}</dd></div>
         <div><dt>Picking up</dt><dd>{loadLabel(booking.bagCount, booking.boxes, true)}</dd></div>
         <div><dt>Resident</dt><dd>{booking.contact.name}, <a href={`tel:${booking.contact.phone}`}>{booking.contact.phone}</a></dd></div>
