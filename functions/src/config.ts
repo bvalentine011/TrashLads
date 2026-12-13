@@ -101,3 +101,6 @@ export const PHOTOS = {
   minBytes: 2_000,
   maxBytes: 750_000,
 } as const;
+
+/** Code offered in the welcome email. It's only mentioned while it's active in Owner → Discounts. */
+export const WELCOME_OFFER_CODE = "WELCOME30";

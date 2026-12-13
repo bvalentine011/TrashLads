@@ -6,7 +6,9 @@
  * Recipients always come from Firebase Auth, never from a field a browser can write,
  * so nobody can use Trash Lads to email an address that isn't theirs.
  */
-import type { Booking } from "../domain/types";
+import { WELCOME_OFFER_CODE } from "../config";
+import { easternNow } from "../dates";
+import type { Booking, DiscountCode } from "../domain/types";
 import { confirmationEmail, pickedUpEmail, pickupMovedEmail, receiptEmail, refundEmail, welcomeEmail, type EmailContent } from "../emails/templates";
 
 export interface OutgoingEmail extends EmailContent {
@@ -26,6 +28,10 @@ export interface EmailDeps {
   emailPrefs(uid: string): Promise<{ bookingConfirmations?: boolean; pickupPhotos?: boolean }>;
   /** The proof-of-pickup JPEG, if there is one. */
   photo(bookingId: string): Promise<Buffer | null>;
+  /** A discount code from Owner → Discounts, or null. Optional so older callers still work. */
+  discount?(code: string): Promise<DiscountCode | null>;
+  /** For the welcome offer's expiry check. Defaults to the real time. */
+  now?(): Date;
   log(msg: string, data?: Record<string, unknown>): void;
 }
 
@@ -53,9 +59,27 @@ async function deliver(deps: EmailDeps, key: string, kind: string, to: string | 
   }
 }
 
+/** The welcome offer, if the code is set up and still usable today. */
+export async function welcomeOffer(deps: Pick<EmailDeps, "discount" | "now">): Promise<{ code: string; label: string } | null> {
+  if (!deps.discount) return null;
+  let d: DiscountCode | null = null;
+  try {
+    d = await deps.discount(WELCOME_OFFER_CODE);
+  } catch {
+    return null;
+  }
+  if (!d || !d.active) return null;
+  const today = easternNow(deps.now ? deps.now() : new Date()).date;
+  if (d.expiresOn && d.expiresOn < today) return null;
+  if (d.maxRedemptions !== undefined && (d.redemptions ?? 0) >= d.maxRedemptions) return null;
+  const off = d.percentOff ? `${d.percentOff}% off` : d.amountOffCents ? `$${(d.amountOffCents / 100).toFixed(d.amountOffCents % 100 ? 2 : 0)} off` : null;
+  if (!off) return null;
+  return { code: d.code || WELCOME_OFFER_CODE, label: `${off} your first pickup` };
+}
+
 export async function sendWelcome(deps: EmailDeps, uid: string, profileName?: string): Promise<EmailOutcome> {
-  const user = await deps.authUser(uid);
-  return deliver(deps, `welcome:${uid}`, "welcome", user?.email, welcomeEmail({ name: user?.name || profileName }));
+  const [user, offer] = await Promise.all([deps.authUser(uid), welcomeOffer(deps)]);
+  return deliver(deps, `welcome:${uid}`, "welcome", user?.email, welcomeEmail({ name: user?.name || profileName, offer: offer ?? undefined }));
 }
 
 /** Call with the booking before and after a change. Sends only on the move into "confirmed". */

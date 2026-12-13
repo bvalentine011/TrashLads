@@ -22,6 +22,10 @@ import { SignIn } from "./screens/SignIn";
 import { PrivacyPolicy } from "./screens/Privacy";
 import { TermsAndConditions } from "./screens/Terms";
 import "./styles/app.css";
+import { captureCodeFromUrl } from "./data/promoCode";
+
+// A code from an email or flyer link (?code=WELCOME30) is applied at checkout.
+captureCodeFromUrl();
 
 async function pickSource(): Promise<DataSource> {
   if (import.meta.env.VITE_DEMO_MODE === "true") return createDemoSource();

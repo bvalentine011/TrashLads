@@ -7,6 +7,7 @@ import { money, PRICING, totalFor } from "../data/rules";
 import type { BookingDraft, Property } from "../data/types";
 import { CheckoutPayment } from "../payments/CheckoutPayment";
 import type { DiscountPreview } from "../payments/api";
+import { clearSavedCode, savedCode } from "../data/promoCode";
 
 export function Review() {
   const { data } = useData();
@@ -137,20 +138,34 @@ function DiscountBox({ bagCount, boxes, applied, onApply }: { bagCount: number; 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function apply(e: FormEvent) {
-    e.preventDefault();
-    if (!code.trim()) return setError("Enter a code.");
+  async function check(value: string) {
     setBusy(true);
     setError(null);
     try {
-      onApply(await data.previewDiscount(code.trim(), bagCount, boxes));
+      onApply(await data.previewDiscount(value, bagCount, boxes));
       setCode("");
+      clearSavedCode();
     } catch (err) {
+      setCode(value);
       setError((err as Error).message);
+      clearSavedCode();
     } finally {
       setBusy(false);
     }
   }
+
+  async function apply(e: FormEvent) {
+    e.preventDefault();
+    if (!code.trim()) return setError("Enter a code.");
+    await check(code.trim());
+  }
+
+  // A code from an email or flyer link is applied by itself.
+  useEffect(() => {
+    const saved = savedCode();
+    if (saved && !applied) void check(saved);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (applied) {
     return (

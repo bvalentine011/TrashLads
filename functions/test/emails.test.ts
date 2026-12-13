@@ -250,3 +250,31 @@ describe("refund email", () => {
     expect(await sendRefundIfRefunded(deps as never, { amountRefundedCents: 800 }, booking)).toBe("not_applicable");
   });
 });
+
+describe("welcome offer", () => {
+  const code = { code: "WELCOME30", percentOff: 30, newCustomersOnly: true, active: true };
+  const now = () => new Date("2026-12-13T15:00:00Z");
+
+  it("puts the code in the welcome email while it's active", async () => {
+    const { d, sent } = deps({ discount: async () => code, now });
+    await sendWelcome(d, "u1");
+    expect(sent[0].subject).toBe("Welcome to Trash Lads: 30% off your first pickup");
+    expect(sent[0].html).toContain("WELCOME30");
+    expect(sent[0].html).toContain("/book?code=WELCOME30");
+    expect(sent[0].text).toContain("Use code WELCOME30 at checkout");
+  });
+
+  it("leaves it out when the code is off, expired, used up, or missing", async () => {
+    for (const disc of [
+      { ...code, active: false },
+      { ...code, expiresOn: "2026-12-12" },
+      { ...code, maxRedemptions: 5, redemptions: 5 },
+      null,
+    ]) {
+      const { d, sent } = deps({ discount: async () => disc, now });
+      await sendWelcome(d, "u1");
+      expect(sent[0].subject).toBe("Welcome to Trash Lads");
+      expect(sent[0].html).not.toContain("WELCOME30");
+    }
+  });
+});

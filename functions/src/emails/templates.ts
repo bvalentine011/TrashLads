@@ -98,7 +98,19 @@ function button(label: string, href: string): string {
 </td></tr></table>`;
 }
 
-export function welcomeEmail(input: { name?: string }): EmailContent {
+/** The welcome gift: a bright box with the code, easy to spot and copy. */
+function offerBlock(offer: { code: string; label: string }): string {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:0 0 24px;background:${C.forest};border-radius:12px;">
+<tr><td style="padding:18px 20px;">
+<div style="color:${C.dusk};font-size:13px;font-weight:700;letter-spacing:.02em;">Your welcome gift</div>
+<div style="color:#ffffff;font-size:22px;font-weight:800;line-height:1.25;margin:4px 0 12px;">${escapeHtml(offer.label[0].toUpperCase() + offer.label.slice(1))}</div>
+<div style="display:inline-block;background:${C.hiVis};color:${C.forest};font-family:'Courier New',Courier,monospace;font-size:20px;font-weight:800;letter-spacing:2px;padding:8px 14px;border-radius:8px;">${escapeHtml(offer.code)}</div>
+<div style="color:#dfe8e2;font-size:14px;margin-top:10px;">Enter this code at checkout.</div>
+</td></tr></table>
+`;
+}
+
+export function welcomeEmail(input: { name?: string; offer?: { code: string; label: string } }): EmailContent {
   const who = firstName(input.name);
   const window = `${clock(SCHEDULE.windowStartMinutes)} and ${clock(SCHEDULE.windowEndMinutes)}`;
   const steps: [string, string][] = [
@@ -119,9 +131,9 @@ export function welcomeEmail(input: { name?: string }): EmailContent {
     "Your account is ready. Here's how pickup works.",
     `<h1 style="margin:0 0 12px;font-size:26px;line-height:1.2;color:${C.forest};">Welcome to Trash Lads, ${escapeHtml(who)}.</h1>
 <p style="margin:0 0 22px;">Your account is ready. No more late-night trips to the dumpster: book a pickup and we'll grab your bags right from your door.</p>
-<table role="presentation" cellpadding="0" cellspacing="0" width="100%">${stepRows}</table>
+${input.offer ? offerBlock(input.offer) : ""}<table role="presentation" cellpadding="0" cellspacing="0" width="100%">${stepRows}</table>
 <p style="margin:4px 0 0;color:${C.muted};">Pickups are ${money(PRICING.baseFeeCents)} plus ${money(PRICING.perBagCents)} per bag, up to ${Math.max(...PRICING.allowedBagCounts)} bags. Up to 10 flattened cardboard boxes add ${money(PRICING.boxAddOnCents)}, just like a bag.</p>
-${button("Book your first pickup", `${SITE.url}/book`)}
+${button(input.offer ? `Book with ${input.offer.label.split(" ")[0]} off` : "Book your first pickup", input.offer ? `${SITE.url}/book?code=${encodeURIComponent(input.offer.code)}` : `${SITE.url}/book`)}
 <p style="margin:18px 0 0;color:${C.muted};font-size:14px;">Questions? ${EMAIL.replyTo ? "Just reply to this email or visit" : "Visit"} our <a href="${SITE.url}/help" style="color:${C.moss};">help page</a>.</p>`,
   );
 
@@ -130,15 +142,16 @@ ${button("Book your first pickup", `${SITE.url}/book`)}
     "",
     "Your account is ready. Book a pickup and we'll grab your bags right from your door.",
     "",
+    ...(input.offer ? [`Welcome gift: ${input.offer.label}. Use code ${input.offer.code} at checkout.`, ""] : []),
     ...steps.map(([t, l], i) => `${i + 1}. ${t}: ${l}`),
     "",
     `Pickups are ${money(PRICING.baseFeeCents)} plus ${money(PRICING.perBagCents)} per bag, up to ${Math.max(...PRICING.allowedBagCounts)} bags. Up to 10 flattened cardboard boxes add ${money(PRICING.boxAddOnCents)}, just like a bag.`,
     "",
-    `Book your first pickup: ${SITE.url}/book`,
+    input.offer ? `Book with your code: ${SITE.url}/book?code=${encodeURIComponent(input.offer.code)}` : `Book your first pickup: ${SITE.url}/book`,
     `Help: ${SITE.url}/help`,
   ].join("\n");
 
-  return { subject: "Welcome to Trash Lads", html, text };
+  return { subject: input.offer ? `Welcome to Trash Lads: ${input.offer.label}` : "Welcome to Trash Lads", html, text };
 }
 
 export interface ConfirmationInput {

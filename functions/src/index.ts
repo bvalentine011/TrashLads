@@ -19,7 +19,7 @@ import { announceNearby, type NearbyDeps } from "./services/nearby";
 import { alertCustomerPickupChange } from "./services/customerAlerts";
 import { alertOwnerNewBooking } from "./services/ownerAlerts";
 import { sendConfirmationIfNewlyConfirmed, sendPickedUpIfNewlyCompleted, sendPickupMovedIfMoved, sendRefundIfRefunded, sendWelcome, type EmailDeps } from "./services/emails";
-import type { Booking } from "./domain/types";
+import type { Booking, DiscountCode } from "./domain/types";
 import { ROLES } from "./config";
 import { AppError } from "./domain/errors";
 import { createBookingPayment, expireHolds } from "./services/booking";
@@ -170,6 +170,10 @@ function emailDeps(): EmailDeps {
       await log.doc(key.replace(/\//g, "_")).set({ ...result, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     },
     send: resendSender(RESEND_API_KEY.value()),
+    async discount(code) {
+      const s = await db.collection("discountCodes").doc(code).get();
+      return s.exists ? ({ code: s.id, ...s.data() } as DiscountCode) : null;
+    },
     async authUser(uid) {
       try {
         const u = await getAuth().getUser(uid);
