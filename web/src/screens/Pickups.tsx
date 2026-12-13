@@ -5,6 +5,7 @@ import { Dialog, Load, shortRef, StarPicker, Stars, StatusBadge } from "../compo
 import { useData, useLive } from "../data/DataContext";
 import { bookableDates, canCancel, clock, easternNow, formatDate, money, SCHEDULE, weekday } from "../data/rules";
 import type { Booking, RefundRequest, Review } from "../data/types";
+import { usePickupUpdates } from "../data/updates";
 
 type Tab = "upcoming" | "past" | "canceled";
 const UPCOMING = ["pending_payment", "confirmed", "in_progress"];
@@ -21,6 +22,15 @@ export function Pickups() {
   const [viewing, setViewing] = useState<Booking | null>(null);
   const [moving, setMoving] = useState<Booking | null>(null);
   const [moved, setMoved] = useState<string | null>(null);
+  // Updates since the last visit stay highlighted while the customer is on this page.
+  const { changed, markSeen } = usePickupUpdates();
+  const [highlight, setHighlight] = useState<Map<string, string>>(new Map());
+  useEffect(() => {
+    if (changed.size === 0) return;
+    setHighlight((prev) => new Map([...prev, ...changed]));
+    markSeen();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [changed]);
 
   const today = easternNow().date;
   const groups: Record<Tab, Booking[]> = { upcoming: [], past: [], canceled: [] };
@@ -47,6 +57,7 @@ export function Pickups() {
         {(["upcoming", "past", "canceled"] as Tab[]).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} className="tab" onClick={() => setTab(t)}>
             {t[0].toUpperCase() + t.slice(1)} <span className="n">{groups[t].length}</span>
+            {groups[t].some((b) => highlight.has(b.id)) && <span className="tab-new" aria-label="has updates" />}
           </button>
         ))}
       </div>
@@ -65,7 +76,8 @@ export function Pickups() {
             const req = refunds.find((r) => r.bookingId === b.id && r.origin !== "customer_cancel");
             const mine = reviews.find((r) => r.bookingId === b.id);
             return (
-              <li key={b.id} className="card pad" style={{ display: "grid", gap: ".9rem" }}>
+              <li key={b.id} className={`card pad${highlight.has(b.id) ? " card-updated" : ""}`} style={{ display: "grid", gap: ".9rem" }}>
+                {highlight.has(b.id) && <span className="update-pill">{highlight.get(b.id)}</span>}
                 <div className="split" style={{ alignItems: "flex-start" }}>
                   <div>
                     <p className="card-date">{formatDate(b.serviceDate)}</p>

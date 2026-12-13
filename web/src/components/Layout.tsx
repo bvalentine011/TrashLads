@@ -1,11 +1,14 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useEffect } from "react";
 import { useData } from "../data/DataContext";
+import { usePickupUpdates } from "../data/updates";
 import { CalendarIcon, BuildingIcon, HelpIcon, HomeIcon, ListIcon, PeopleIcon, RouteIcon, UserIcon } from "./ui";
 
 export function Layout() {
   const { data, user } = useData();
   const { pathname } = useLocation();
+  const { changed } = usePickupUpdates();
+  const updates = changed.size;
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
@@ -40,8 +43,9 @@ export function Layout() {
           </NavLink>
           <nav className="nav" aria-label="Main">
             {links.map(({ to, label, Icon, end }) => (
-              <NavLink key={to} to={to} end={end ?? to === "/owner"}>
+              <NavLink key={to} to={to} end={end ?? to === "/owner"} aria-label={badgeLabel(to, label, updates)}>
                 <Icon /> {label}
+                {to === "/pickups" && updates > 0 && <span className="nav-badge" aria-hidden="true">{updates}</span>}
               </NavLink>
             ))}
           </nav>
@@ -52,11 +56,20 @@ export function Layout() {
       </main>
       <nav className="tabbar" aria-label="Main" style={{ ["--tabs" as string]: links.length }}>
         {links.map(({ to, label, Icon, end }) => (
-          <NavLink key={to} to={to} end={end ?? to === "/owner"}>
-            <Icon /> {label}
+          <NavLink key={to} to={to} end={end ?? to === "/owner"} aria-label={badgeLabel(to, label, updates)}>
+            <span className="tab-icon">
+              <Icon />
+              {to === "/pickups" && updates > 0 && <span className="nav-badge" aria-hidden="true">{updates}</span>}
+            </span>
+            {label}
           </NavLink>
         ))}
       </nav>
     </>
   );
+}
+
+function badgeLabel(to: string, label: string, updates: number) {
+  if (to !== "/pickups" || updates === 0) return undefined;
+  return `${label}, ${updates} ${updates === 1 ? "update" : "updates"}`;
 }

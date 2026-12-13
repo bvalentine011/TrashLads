@@ -442,3 +442,12 @@ dialog::backdrop { background: rgb(16 42 38 / .55); }
 .contact-list li:first-child { border-top: 0; padding-top: 0; }
 .contact-list .k { font-weight: 800; color: var(--forest); }
 .contact-list a:not(.btn) { font-weight: 700; color: var(--moss); word-break: break-word; }
+
+/* ---------- pickup updates badge ---------- */
+.nav-badge { display: inline-grid; place-items: center; min-width: 1.15rem; height: 1.15rem; padding: 0 .3rem; border-radius: 999px; background: var(--hivis); color: var(--forest); font-size: .7rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.nav a .nav-badge { margin-left: .35rem; }
+.tab-icon { position: relative; display: inline-grid; }
+.tab-icon .nav-badge { position: absolute; top: -.35rem; right: -.65rem; box-shadow: 0 0 0 2px var(--paper, #fff); }
+.tab-new { display: inline-block; width: .5rem; height: .5rem; margin-left: .35rem; border-radius: 50%; background: var(--hivis); vertical-align: middle; }
+.card-updated { box-shadow: 0 0 0 2px var(--hivis); }
+.update-pill { justify-self: start; padding: .2rem .6rem; border-radius: 999px; background: var(--hivis); color: var(--forest); font-size: .8rem; font-weight: 800; }
