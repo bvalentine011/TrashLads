@@ -1,6 +1,6 @@
 import { addDays, bookableDates, CAPACITY, canCancel, easternNow, PRICING, TERMS, totalFor } from "./rules";
 import type { DataSource, PropertyInput, SignUpInput } from "./source";
-import { checkCommunity, slugFor } from "./communities";
+import { checkCommunity, deleteBlockedMessage, slugFor, UPCOMING_STATUSES } from "./communities";
 import { buildCustomerList } from "./customers";
 import type { Booking, BookingDraft, DiscountCode, BookingStatus, NightTotals, Property, RefundRequest, Review, SessionUser, SupportRequest, Unsubscribe } from "./types";
 
@@ -445,6 +445,16 @@ export function createDemoSource(): DataSource {
       for (let i = 2; PROPERTIES.some((x) => x.id === id); i++) id = `${slugFor(p.name)}-${i}`;
       PROPERTIES.push({ id, name: p.name.trim(), placementStartMinutes: p.placementStartMinutes, enabled: p.enabled, approved: true, buildings: [] });
       return id;
+    },
+    async ownerDeleteProperty(pid: string) {
+      owner();
+      await wait();
+      const prop = PROPERTIES.find((x) => x.id === pid);
+      if (!prop) return;
+      const today = easternNow().date;
+      const upcoming = [...bookings.values()].filter((b) => b.propertyId === pid && UPCOMING_STATUSES.includes(b.status) && b.serviceDate >= today).length;
+      if (upcoming) throw new Error(deleteBlockedMessage(prop.name, upcoming));
+      Object.assign(prop, { deleted: true, enabled: false, deletedAt: new Date().toISOString() });
     },
     async listPublicReviews() {
       await wait();

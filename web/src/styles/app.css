@@ -457,3 +457,4 @@ dialog::backdrop { background: rgb(16 42 38 / .55); }
 .reason-picks .pick { min-height: 36px; padding: 0 .85rem; border-radius: 999px; border: 1px solid var(--line, #d6ddd5); background: #fff; color: var(--forest); font: inherit; font-size: .88rem; font-weight: 700; cursor: pointer; }
 .reason-picks .pick.on { background: var(--forest); border-color: var(--forest); color: var(--paper); }
 .reason-picks .pick:focus-visible { outline: 3px solid var(--hivis); outline-offset: 2px; }
+.danger-zone { border-top: 1px solid var(--line-soft, #e3e8e1); padding-top: .9rem; }

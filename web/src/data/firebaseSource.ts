@@ -7,7 +7,8 @@ import {
   addDoc, Bytes, collection, doc, getDoc, getDocs, getFirestore, onSnapshot, orderBy, query, setDoc, updateDoc, where, documentId,
 } from "firebase/firestore";
 import { getFunctions, httpsCallable } from "firebase/functions";
-import { checkCommunity, slugFor } from "./communities";
+import { checkCommunity, deleteBlockedMessage, slugFor, UPCOMING_STATUSES } from "./communities";
+import { easternNow } from "./rules";
 import { buildCustomerList } from "./customers";
 import { pushStatus, turnOffPush, turnOnPush } from "./push";
 import type { DiscountCode, Review } from "./types";
@@ -197,6 +198,18 @@ export function createFirebaseSource(): DataSource {
         return id;
       }
       throw new Error("Couldn't add that community. Try a slightly different name.");
+    },
+
+    async ownerDeleteProperty(id: string) {
+      const ref = doc(db, "properties", id);
+      const snap = await getDoc(ref);
+      if (!snap.exists()) return;
+      const today = easternNow().date;
+      const q = await getDocs(query(collection(db, "bookings"), where("propertyId", "==", id), where("status", "in", UPCOMING_STATUSES)));
+      const upcoming = q.docs.filter((d) => String(d.get("serviceDate")) >= today).length;
+      if (upcoming) throw new Error(deleteBlockedMessage(String(snap.get("name")), upcoming));
+      // Kept as a hidden record so past bookings and reports still show the name.
+      await updateDoc(ref, { deleted: true, enabled: false, deletedAt: new Date().toISOString() });
     },
 
     async listProperties() {

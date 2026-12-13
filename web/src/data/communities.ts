@@ -20,3 +20,10 @@ export function checkCommunity(name: string, minutes: number): string | null {
   if (!Number.isInteger(minutes) || minutes < BAGS_OUT_EARLIEST || minutes > BAGS_OUT_LATEST) return "Choose a bags-out time between 4 and 6 PM.";
   return null;
 }
+
+/** Statuses that mean a pickup is still coming up. */
+export const UPCOMING_STATUSES = ["pending_payment", "confirmed", "in_progress"];
+
+export function deleteBlockedMessage(name: string, upcoming: number): string {
+  return `${name} has ${upcoming} upcoming ${upcoming === 1 ? "pickup" : "pickups"}. Cancel or move ${upcoming === 1 ? "it" : "them"} first, or pause the community instead.`;
+}

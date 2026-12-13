@@ -32,6 +32,9 @@ export interface Property {
   /** Earliest time bags may go out, minutes after midnight. Defaults to 5 PM. */
   placementStartMinutes?: number;
   buildings?: { label: string; units?: string[] }[];
+  /** Removed by the owner. Kept (hidden) so past bookings still show the community's name. */
+  deleted?: boolean;
+  deletedAt?: string;
 }
 
 export interface Booking {

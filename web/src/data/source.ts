@@ -82,6 +82,8 @@ export interface DataSource {
   ownerListProperties(): Promise<Property[]>;
   /** Owner: add a community (no id) or update one. Returns its id. */
   ownerSaveProperty(p: PropertyInput): Promise<string>;
+  /** Removes a community from the owner's list and the booking page. Refused while it has upcoming pickups. */
+  ownerDeleteProperty(id: string): Promise<void>;
   ownerUpdateSupport(id: string, status: SupportStatus, note?: string): Promise<void>;
   getBooking(id: string): Promise<Booking | null>;
 

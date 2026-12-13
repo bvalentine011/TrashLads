@@ -10,7 +10,7 @@ const TIMES: number[] = [];
 for (let m = BAGS_OUT_EARLIEST; m <= BAGS_OUT_LATEST; m += 15) TIMES.push(m);
 const DEFAULT_TIME = 17 * 60;
 
-/** Owner: add, rename, pause and resume the communities residents can book. */
+/** Owner: add, rename, pause, resume and delete the communities residents can book. */
 export function OwnerCommunities() {
   const { data } = useData();
   const [list, setList] = useState<Property[] | null>(null);
@@ -38,8 +38,9 @@ export function OwnerCommunities() {
     }
   }
 
-  const active = (list ?? []).filter((p) => p.enabled);
-  const paused = (list ?? []).filter((p) => !p.enabled);
+  const shown = (list ?? []).filter((p) => !p.deleted);
+  const active = shown.filter((p) => p.enabled);
+  const paused = shown.filter((p) => !p.enabled);
 
   return (
     <div className="stack" style={{ gap: "1.25rem" }}>
@@ -116,10 +117,27 @@ function EditDialog({ value, onClose, onSaved }: { value: PropertyInput | null; 
   const [f, setF] = useState<PropertyInput | null>(value);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   useEffect(() => {
     setF(value);
     setError(null);
+    setConfirmDelete(false);
   }, [value]);
+
+  async function remove() {
+    if (!value?.id) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await data.ownerDeleteProperty(value.id);
+      onSaved(`Deleted ${value.name}. It's off your list and the booking page.`);
+    } catch (err) {
+      setError((err as Error).message);
+      setConfirmDelete(false);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -165,6 +183,22 @@ function EditDialog({ value, onClose, onSaved }: { value: PropertyInput | null; 
             <button className="btn btn-dark" disabled={busy}>{busy ? "Saving…" : isNew ? "Add community" : "Save"}</button>
             <button type="button" className="btn btn-outline" disabled={busy} onClick={onClose}>Cancel</button>
           </div>
+          {!isNew && (
+            <div className="danger-zone">
+              {!confirmDelete ? (
+                <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={() => setConfirmDelete(true)}>Delete community</button>
+              ) : (
+                <div className="stack" style={{ gap: ".6rem" }} role="alertdialog" aria-labelledby="del-h">
+                  <p id="del-h"><strong>Delete {value?.name}?</strong></p>
+                  <p className="muted small">It comes off your list and the booking page, and residents who saved it will pick a new spot. Past bookings keep their history. You can't undo this here.</p>
+                  <div className="row">
+                    <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={remove}>{busy ? "Deleting…" : "Yes, delete"}</button>
+                    <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => setConfirmDelete(false)}>Keep it</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </form>
       )}
     </Dialog>
