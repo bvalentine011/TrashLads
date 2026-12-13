@@ -64,6 +64,8 @@ export interface Booking {
   refundState: "none" | "pending" | "partial" | "full";
   disputed?: boolean;
   createdAt: string;
+  canceledAt?: string;
+  canceledBy?: "customer" | "owner";
 }
 
 export type RefundRequestStatus = "pending_review" | "approved" | "denied" | "refunded" | "failed";

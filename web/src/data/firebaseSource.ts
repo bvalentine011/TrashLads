@@ -297,6 +297,32 @@ export function createFirebaseSource(): DataSource {
       await call("ownerSetStatus", { bookingId, status, note });
     },
 
+    async ownerCancel(bookingId: string, refund: boolean) {
+      await call("ownerSetStatus", { bookingId, status: "canceled", refund });
+    },
+
+    watchCanceledAndRefunded(cb) {
+      let canceled: Booking[] = [];
+      let refunded: Booking[] = [];
+      let ready = 0;
+      const emit = () => {
+        if (ready < 2) return;
+        const byId = new Map([...canceled, ...refunded].map((b) => [b.id, b]));
+        cb([...byId.values()]);
+      };
+      const a = onSnapshot(query(collection(db, "bookings"), where("status", "==", "canceled")), (s) => {
+        canceled = s.docs.map((d) => d.data() as Booking);
+        if (ready < 2) ready++;
+        emit();
+      });
+      const b = onSnapshot(query(collection(db, "bookings"), where("refundState", "in", ["partial", "full", "pending"])), (s) => {
+        refunded = s.docs.map((d) => d.data() as Booking);
+        if (ready < 2) ready++;
+        emit();
+      });
+      return () => { a(); b(); };
+    },
+
     async ownerStartNight(date) {
       return (await call<{ started: number }>("ownerStartNight", { serviceDate: date })).started;
     },

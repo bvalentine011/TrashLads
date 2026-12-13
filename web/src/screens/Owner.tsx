@@ -315,7 +315,9 @@ function StopDialog({ booking, propertyName, onClose }: { booking: Booking | nul
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  useEffect(() => { setAmount(""); setReason(""); setMsg(null); }, [booking?.id]);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [refundOnCancel, setRefundOnCancel] = useState(true);
+  useEffect(() => { setAmount(""); setReason(""); setMsg(null); setConfirmCancel(false); setRefundOnCancel(true); }, [booking?.id]);
   if (!booking) return <Dialog open={false} onClose={onClose} title="">{null}</Dialog>;
   const left = booking.price.totalCents - booking.amountRefundedCents;
 
@@ -334,7 +336,7 @@ function StopDialog({ booking, propertyName, onClose }: { booking: Booking | nul
   async function cancel() {
     setBusy(true);
     try {
-      await data.ownerSetStatus(booking!.id, "canceled");
+      await data.ownerCancel(booking!.id, refundOnCancel && left > 0 && !!booking!.paidAt);
       onClose();
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message });
@@ -372,8 +374,23 @@ function StopDialog({ booking, propertyName, onClose }: { booking: Booking | nul
         </div>
       )}
       {msg && <p className={msg.ok ? "note" : "alert"} role="status">{msg.text}</p>}
+      {confirmCancel && booking.status === "confirmed" && (
+        <div className="danger-zone stack" style={{ gap: ".6rem" }} role="alertdialog" aria-labelledby="cancel-h">
+          <p id="cancel-h"><strong>Cancel the {formatDate(booking.serviceDate)} pickup for Unit {booking.unitLabel}?</strong></p>
+          {booking.paidAt && left > 0 && (
+            <label className="check">
+              <input type="checkbox" checked={refundOnCancel} onChange={(e) => setRefundOnCancel(e.target.checked)} />
+              <span>Refund {money(left)} to the customer (they get an email)</span>
+            </label>
+          )}
+          <div className="row">
+            <button className="btn btn-danger btn-sm" disabled={busy} onClick={cancel}>{busy ? "Canceling…" : refundOnCancel && left > 0 && booking.paidAt ? `Cancel and refund ${money(left)}` : "Cancel pickup"}</button>
+            <button className="btn btn-outline btn-sm" disabled={busy} onClick={() => setConfirmCancel(false)}>Keep it</button>
+          </div>
+        </div>
+      )}
       <div className="split">
-        {booking.status === "confirmed" ? <button className="btn btn-danger btn-sm" disabled={busy} onClick={cancel}>Cancel pickup</button> : <span />}
+        {booking.status === "confirmed" && !confirmCancel ? <button className="btn btn-danger btn-sm" disabled={busy} onClick={() => setConfirmCancel(true)}>Cancel pickup</button> : <span />}
         <button className="btn btn-outline" onClick={onClose}>Close</button>
       </div>
     </Dialog>

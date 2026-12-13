@@ -3,10 +3,12 @@ import { AppError } from "../domain/errors";
 import type { Booking, BookingStatus } from "../domain/types";
 import type { Caller, Ctx } from "./context";
 import { decodePickupPhoto, photoExpiry } from "./photos";
+import { ownerRefund } from "./refunds";
 
 /**
  * What the owner can do to a paid booking on the route.
- * Money is never moved here: refunds go through ownerRefund / reviewRefundRequest.
+ * Money only moves when the owner cancels with refund: true, which refunds what's left in full
+ * through ownerRefund. Other refunds go through ownerRefund / reviewRefundRequest.
  */
 const OWNER_MOVES: Record<string, BookingStatus[]> = {
   in_progress: ["confirmed"],
@@ -24,7 +26,7 @@ function requireOwner(caller: Caller): void {
 export async function ownerSetBookingStatus(
   ctx: Ctx,
   caller: Caller,
-  input: { bookingId?: unknown; status?: unknown; note?: unknown; photo?: unknown },
+  input: { bookingId?: unknown; status?: unknown; note?: unknown; photo?: unknown; refund?: unknown },
 ): Promise<Booking> {
   requireOwner(caller);
   if (typeof input.bookingId !== "string") throw new AppError("invalid-argument", "Missing booking.");
@@ -41,6 +43,7 @@ export async function ownerSetBookingStatus(
   const nowIso = now.toISOString();
   const patch: Partial<Booking> & Record<string, unknown> = { status: to, updatedAt: nowIso };
   if (to === "completed") patch.completedAt = nowIso;
+  if (to === "canceled") Object.assign(patch, { canceledAt: nowIso, canceledBy: "owner" });
   if (note) patch.ownerNote = note;
 
   if (photo) {
@@ -64,6 +67,9 @@ export async function ownerSetBookingStatus(
   }
   const detail = { ...(note ? { note } : {}), ...(photo ? { photoBytes: photo.length } : {}) };
   await ctx.store.audit({ at: nowIso, actor: caller.uid, action: `owner-set-${to}`, bookingId: updated.id, detail: Object.keys(detail).length ? detail : undefined });
+  if (to === "canceled" && input.refund === true && updated.paidAt && updated.price.totalCents - updated.amountRefundedCents > 0) {
+    await ownerRefund(ctx, caller, { bookingId: updated.id, reason: note || "Canceled by owner" });
+  }
   return updated;
 }
 

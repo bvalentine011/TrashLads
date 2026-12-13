@@ -79,6 +79,9 @@ export interface Booking {
   reschedules?: { from: string; to: string; at: string }[];
   /** Proof-of-pickup photo, required to complete a stop. The image itself is in pickupPhotos/{bookingId}. */
   photo?: { takenAt: string; expiresAt: string; bytes: number };
+  /** When and by whom the pickup was canceled. */
+  canceledAt?: string;
+  canceledBy?: "customer" | "owner";
   /** Owner's note, e.g. why a pickup was missed. */
   ownerNote?: string;
   createdAt: string;

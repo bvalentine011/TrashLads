@@ -58,7 +58,7 @@ function sampleBookings(): Booking[] {
     mk(6, { unitLabel: "204", serviceDate: tonight, bagCount: 2, status: "confirmed" }),
     mk(7, { unitLabel: "12", serviceDate: tonight, bagCount: 1, status: "confirmed", buildingLabel: "Building A" }),
     mk(8, { unitLabel: "3C", serviceDate: tonight, bagCount: 2, status: "confirmed", propertyId: "example-lofts", buildingLabel: "North", locationUnverified: true }),
-    mk(9, { unitLabel: "5A", serviceDate: tonight, bagCount: 1, status: "canceled", propertyId: "example-lofts", buildingLabel: "South", refundState: "full", amountRefundedCents: 1100 }),
+    mk(9, { unitLabel: "5A", serviceDate: tonight, bagCount: 1, status: "canceled", propertyId: "example-lofts", buildingLabel: "South", refundState: "full", amountRefundedCents: 800 }),
   ];
 }
 
@@ -345,6 +345,18 @@ export function createDemoSource(): DataSource {
       b.status = status;
       if (note) b.ownerNote = note;
       emit();
+    },
+    async ownerCancel(bid, refund) {
+      owner();
+      await wait();
+      const b = bookings.get(bid)!;
+      if (b.status !== "confirmed") throw new Error(`This pickup is ${b.status.replace("_", " ")}, so it can't be canceled.`);
+      Object.assign(b, { status: "canceled", canceledAt: new Date().toISOString(), canceledBy: "owner" });
+      emit();
+      if (refund && b.paidAt && b.price.totalCents - b.amountRefundedCents > 0) await this.ownerRefund(bid, "Canceled by owner");
+    },
+    watchCanceledAndRefunded(cb) {
+      return watch(() => [...bookings.values()].filter((b) => b.status === "canceled" || b.refundState !== "none").map((b) => ({ ...b })), cb);
     },
     async ownerStartNight(date) {
       owner();

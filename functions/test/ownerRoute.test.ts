@@ -93,3 +93,22 @@ describe("owner route actions", () => {
     await expect(ownerStartRoute(ctx, resident, { serviceDate: "2026-11-24" })).rejects.toMatchObject({ code: "permission-denied" });
   });
 });
+
+describe("owner cancels a pickup", () => {
+  it("records who canceled and refunds in full when asked", async () => {
+    const { ctx, store, gateway, owner, ids } = await night();
+    const b = await ownerSetBookingStatus(ctx, owner, { bookingId: ids[0], status: "canceled", refund: true });
+    expect(b.canceledBy).toBe("owner");
+    expect(b.canceledAt).toBeTruthy();
+    expect(gateway.refunds).toHaveLength(1);
+    expect(gateway.refunds[0].amount).toBe(store.bookings.get(ids[0])!.price.totalCents);
+    expect(store.actions()).toContain("owner-refund");
+  });
+
+  it("can cancel without refunding", async () => {
+    const { ctx, gateway, owner, ids } = await night();
+    const b = await ownerSetBookingStatus(ctx, owner, { bookingId: ids[1], status: "canceled" });
+    expect(b.status).toBe("canceled");
+    expect(gateway.refunds).toHaveLength(0);
+  });
+});

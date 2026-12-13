@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import { shortRef, Stars, StatusBadge } from "../components/ui";
-import { money } from "../data/rules";
+import { formatDate, money } from "../data/rules";
 import { prettyPhone } from "./OwnerCustomers";
 import { useData, useLive } from "../data/DataContext";
-import type { CustomerSummary, RefundRequest, Review, SupportRequest, SupportStatus } from "../data/types";
+import type { Booking, CustomerSummary, Property, RefundRequest, Review, SupportRequest, SupportStatus } from "../data/types";
 
 const CATEGORY: Record<string, string> = {
   missed_pickup: "Missed pickup", billing: "Charge or refund", damage: "Damage or left behind", account: "Account", other: "Other",
 };
 const STATUS: Record<SupportStatus, string> = { open: "Open", in_progress: "In progress", resolved: "Resolved" };
+type Tab = SupportStatus | "canceled";
 
 /** Where a refund request sits among the support tabs. */
 function refundTab(r: RefundRequest): SupportStatus {
@@ -29,7 +30,13 @@ export function OwnerSupport() {
   const refundsAll = useLive<RefundRequest[]>((cb) => data.watchRefundQueue(cb), [data]);
   const refunds = (refundsAll ?? []).filter(isRequest);
   const reviews = useLive<Review[]>((cb) => data.watchReviews(cb), [data]);
-  const [tab, setTab] = useState<SupportStatus>("open");
+  const [tab, setTab] = useState<Tab>("open");
+  const changed = useLive<Booking[]>((cb) => data.watchCanceledAndRefunded(cb), [data]);
+  const [properties, setProperties] = useState<Property[]>([]);
+  useEffect(() => {
+    data.ownerListProperties().then(setProperties).catch(() => {});
+  }, [data]);
+  const changedList = [...(changed ?? [])].sort((a, b) => (b.canceledAt ?? b.paidAt ?? b.serviceDate).localeCompare(a.canceledAt ?? a.paidAt ?? a.serviceDate));
 
   // Who asked for each refund: name, email and phone from the customer directory.
   const [people, setPeople] = useState<Record<string, CustomerSummary>>({});
@@ -61,7 +68,7 @@ export function OwnerSupport() {
       <div className="page-head">
         <div>
           <h1 className="page-title">Support</h1>
-          <p className="page-sub">Refund requests, messages from the Help page and customer reviews, all in one place. Refund requests come first.</p>
+          <p className="page-sub">Refund requests, Help page messages, reviews, and every canceled or refunded pickup, all in one place.</p>
         </div>
       </div>
       <div className="tabs" role="tablist" aria-label="Support status">
@@ -70,9 +77,27 @@ export function OwnerSupport() {
             {STATUS[s]} <span className="n">{items.filter((i) => tabOf(i) === s).length}</span>
           </button>
         ))}
+        <button role="tab" aria-selected={tab === "canceled"} className="tab" onClick={() => setTab("canceled")}>
+          Canceled &amp; refunded <span className="n">{changedList.length}</span>
+        </button>
       </div>
-      {loading ? <p className="muted">Loading…</p> : list.length === 0 ? (
-        <div className="card empty"><p>Nothing {STATUS[tab].toLowerCase()}</p><p>New refund requests, Help page messages and reviews land in Open.</p></div>
+      {tab === "canceled" ? (
+        changed === undefined ? <p className="muted">Loading…</p> : changedList.length === 0 ? (
+          <div className="card empty"><p>No canceled or refunded pickups</p><p>Pickups you or your customers cancel, and any refunds, show up here.</p></div>
+        ) : (
+          <ul className="queue">
+            {changedList.map((b) => (
+              <CanceledItem
+                key={`cx-${b.id}`}
+                b={b}
+                propertyName={properties.find((p) => p.id === b.propertyId)?.name ?? "Community"}
+                refunds={(refundsAll ?? []).filter((r) => r.bookingId === b.id)}
+              />
+            ))}
+          </ul>
+        )
+      ) : loading ? <p className="muted">Loading…</p> : list.length === 0 ? (
+        <div className="card empty"><p>Nothing {STATUS[tab as SupportStatus].toLowerCase()}</p><p>New refund requests, Help page messages and reviews land in Open.</p></div>
       ) : (
         <ul className="queue">
           {list.map((i) => i.kind === "refund"
@@ -235,6 +260,69 @@ function ReviewItem({ r, person }: { r: Review; person?: CustomerSummary }) {
         {r.status !== "hidden" && <button className="btn btn-outline btn-sm" disabled={busy} onClick={() => set("hidden")}>{r.status === "approved" ? "Remove from website" : "Don't show"}</button>}
         {r.status !== "pending" && <span className="muted small">{r.status === "approved" ? "Shown on the Home page." : "Not shown on the website."}</span>}
       </div>
+    </li>
+  );
+}
+
+/** Who canceled: recorded on newer bookings; for older ones, a customer cancel left a refund request. */
+function canceledByLabel(b: Booking, refunds: RefundRequest[]): string {
+  const by = b.canceledBy ?? (refunds.some((r) => r.origin === "customer_cancel") ? "customer" : undefined);
+  const at = b.canceledAt ? `, ${when(b.canceledAt)}` : "";
+  return by === "owner" ? `Canceled by you${at}` : by === "customer" ? `Canceled by the customer${at}` : `Canceled${at}`;
+}
+
+function CanceledItem({ b, propertyName, refunds }: { b: Booking; propertyName: string; refunds: RefundRequest[] }) {
+  const { data } = useData();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const left = b.price.totalCents - b.amountRefundedCents;
+  const canRefund = b.status === "canceled" && !!b.paidAt && left > 0 && b.refundState !== "pending";
+  const refundBadge =
+    b.refundState === "full" ? `Refunded ${money(b.amountRefundedCents)}` :
+    b.refundState === "partial" ? `Refunded ${money(b.amountRefundedCents)} of ${money(b.price.totalCents)}` :
+    b.refundState === "pending" ? "Refund in progress" :
+    b.paidAt ? "Not refunded" : "Never paid";
+  async function refund() {
+    setBusy(true);
+    setError(null);
+    try {
+      await data.ownerRefund(b.id, "Canceled pickup");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const reasons = refunds.filter((r) => r.status !== "denied");
+  return (
+    <li className={`card pad${canRefund ? " refund-flag" : ""}`} style={{ display: "grid", gap: ".5rem" }}>
+      <div className="split">
+        <span className="row" style={{ gap: ".5rem" }}>
+          <b>{formatDate(b.serviceDate)}</b>
+          <StatusBadge status={b.status} />
+          <span className={`badge${canRefund ? " refund" : ""}`}>{refundBadge}</span>
+        </span>
+        <span className="muted small">{shortRef(b.id)}</span>
+      </div>
+      <p className="small">{propertyName}{b.buildingLabel ? `, ${b.buildingLabel}` : ""}, Unit {b.unitLabel}</p>
+      {(b.contact?.name || b.contact?.phone) && (
+        <p className="small">
+          {b.contact?.name && <b>{b.contact.name}</b>}
+          {b.contact?.phone && <>{b.contact?.name ? ", " : ""}<a href={`tel:${b.contact.phone}`}>{prettyPhone(b.contact.phone)}</a></>}
+        </p>
+      )}
+      <p className="small muted">{`${b.status === "canceled" ? canceledByLabel(b, refunds) : "Refunded after the pickup"}. Paid ${money(b.price.totalCents)}.`}</p>
+      {reasons.length > 0 && (
+        <ul className="small" style={{ margin: 0, paddingLeft: "1.1rem" }}>
+          {reasons.map((r) => (
+            <li key={r.id}>{money(r.approvedCents ?? r.requestedCents)}: “{r.reason}”{r.status === "failed" ? " (failed in Stripe)" : ""}</li>
+          ))}
+        </ul>
+      )}
+      {error && <p className="alert" role="alert">{error}</p>}
+      {canRefund && (
+        <div><button className="btn btn-dark btn-sm" disabled={busy} onClick={refund}>{busy ? "Refunding…" : `Refund ${money(left)}`}</button></div>
+      )}
     </li>
   );
 }

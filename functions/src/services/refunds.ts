@@ -79,7 +79,7 @@ export async function cancelBooking(ctx: Ctx, caller: Caller, bookingId: unknown
     return { canceled: false, reason: "cutoff-passed" };
   }
 
-  const canceled = await ctx.store.transitionBooking(booking.id, ["confirmed"], { status: "canceled", updatedAt: nowIso });
+  const canceled = await ctx.store.transitionBooking(booking.id, ["confirmed"], { status: "canceled", canceledAt: nowIso, canceledBy: "customer", updatedAt: nowIso });
   if (!canceled) throw new AppError("failed-precondition", "This pickup changed. Reload and try again.");
   await ctx.store.audit({ at: nowIso, actor: caller.uid, action: "booking-canceled-by-customer", bookingId: booking.id });
 

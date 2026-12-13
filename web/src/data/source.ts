@@ -65,6 +65,10 @@ export interface DataSource {
   /** Owner: every booking with a pickup date from `from` to `to` (inclusive). */
   watchRange(from: string, to: string, cb: (b: Booking[]) => void): Unsubscribe;
   ownerSetStatus(bookingId: string, status: BookingStatus, note?: string): Promise<void>;
+  /** Cancel a paid pickup; with refund, whatever's left is refunded in full. */
+  ownerCancel(bookingId: string, refund: boolean): Promise<void>;
+  /** Owner: every canceled booking and every booking with a refund. */
+  watchCanceledAndRefunded(cb: (b: Booking[]) => void): Unsubscribe;
   /** Completes a stop. A photo (JPEG data URL) is required. */
   ownerCompleteWithPhoto(bookingId: string, photoDataUrl: string): Promise<void>;
   ownerStartNight(date: string): Promise<number>;

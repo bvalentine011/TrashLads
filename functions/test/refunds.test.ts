@@ -27,7 +27,7 @@ describe("resident cancellation", () => {
     expect(gateway.refunds).toEqual([expect.objectContaining({ amount: 1100 })]);
     await settle();
     const b = store.bookings.get(bookingId)!;
-    expect(b).toMatchObject({ status: "canceled", amountRefundedCents: 1100, refundState: "full" });
+    expect(b).toMatchObject({ status: "canceled", canceledBy: "customer", amountRefundedCents: 1100, refundState: "full" });
     expect(store.refunds.get(res.refundRequestId!)!.status).toBe("refunded");
     expect(store.nights.get("2026-11-24")).toEqual({ stops: 0, bags: 0 });
   });
