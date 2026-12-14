@@ -2,7 +2,7 @@ import { CAPACITY } from "../config";
 import { isBeforeCancelCutoff, serviceDateProblem } from "../dates";
 import { AppError } from "../domain/errors";
 import type { Booking } from "../domain/types";
-import { DATE_MESSAGES } from "./booking";
+import { assertNotOwnerClosed, DATE_MESSAGES } from "./booking";
 import type { Caller, Ctx } from "./context";
 
 /**
@@ -26,6 +26,7 @@ export async function rescheduleMyBooking(
   }
   const problem = serviceDateProblem(input.serviceDate, now);
   if (problem) throw new AppError("invalid-argument", DATE_MESSAGES[problem], `date-${problem}`);
+  await assertNotOwnerClosed(ctx, input.serviceDate as string);
 
   const nowIso = now.toISOString();
   const moved = await ctx.store.moveBooking(

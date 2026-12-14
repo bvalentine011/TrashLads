@@ -42,3 +42,9 @@ export function useLive<T>(subscribe: ((cb: (v: T) => void) => () => void) | nul
   }, deps);
   return value;
 }
+
+/** Nights the owner closed from the app (date → reason); {} until loaded. */
+export function useClosedNights(): Record<string, string> {
+  const { data } = useData();
+  return useLive<Record<string, string>>((cb) => data.watchClosedNights(cb), [data]) ?? {};
+}

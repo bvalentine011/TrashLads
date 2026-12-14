@@ -106,6 +106,15 @@ service cloud.firestore {
 
     // Discount codes: the owner manages them; customers check a code through the server only,
     // so they can't list or guess codes.
+    // Nights the owner closed from the app (date -> reason). Everyone reads it for the booking calendar.
+    match /settings/closedNights {
+      allow read: if true;
+      allow write: if isOwner()
+        && request.resource.data.keys().hasOnly(['nights', 'updatedAt'])
+        && request.resource.data.nights is map
+        && request.resource.data.nights.size() <= 200;
+    }
+
     match /discountCodes/{code} {
       allow read: if isOwner();
       allow create, update: if isOwner() && validDiscount(code, request.resource.data);

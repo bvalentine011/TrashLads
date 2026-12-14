@@ -20,6 +20,13 @@ describe("createBookingPayment: server-side checks", () => {
     expect(store.nights.get("2026-11-24")).toEqual({ stops: 1, bags: 3 });
   });
 
+  it("refuses a night the owner closed from the app", async () => {
+    const { ctx, store, resident } = setup();
+    store.closedNights = { "2026-11-24": "Weather" };
+    await expect(createBookingPayment(ctx, resident, bookingRequest())).rejects.toMatchObject({ reason: "date-closed" });
+    expect(store.bookings.size).toBe(0);
+  });
+
   it("requires current registration terms, accepted through the server", async () => {
     const { ctx, store } = setup();
     const newbie = addUser(store, "u_new", false);

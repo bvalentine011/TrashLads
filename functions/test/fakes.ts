@@ -25,6 +25,8 @@ export class MemoryStore implements Store {
     return `${b.serviceDate}|${b.propertyId}|${(b.buildingLabel || "-").toUpperCase()}|${b.unitLabel.toUpperCase()}|${b.uid}`;
   }
 
+  closedNights: Record<string, string> = {};
+  async ownerClosedNights() { return { ...this.closedNights }; }
   async getUser(uid: string) { return clone(this.users.get(uid) ?? null); }
   async recordTermsAcceptance(rec: TermsAcceptance, id?: string) {
     if (id && this.acceptances.some((a) => a.id === id)) return;

@@ -200,6 +200,26 @@ export function createFirebaseSource(): DataSource {
       throw new Error("Couldn't add that community. Try a slightly different name.");
     },
 
+    watchClosedNights(cb) {
+      return onSnapshot(
+        doc(db, "settings", "closedNights"),
+        (s) => cb((s.get("nights") as Record<string, string> | undefined) ?? {}),
+        () => cb({}),
+      );
+    },
+
+    async ownerSetClosedNight(date: string, reason: string | null) {
+      const ref = doc(db, "settings", "closedNights");
+      const snap = await getDoc(ref);
+      const today = easternNow().date;
+      const nights: Record<string, string> = {};
+      // Past nights are dropped as they go by, so the list stays short.
+      for (const [d, r] of Object.entries((snap.get("nights") as Record<string, string> | undefined) ?? {})) if (d >= today) nights[d] = r;
+      if (reason === null) delete nights[date];
+      else nights[date] = reason.trim().slice(0, 40) || "Closed";
+      await setDoc(ref, { nights, updatedAt: new Date().toISOString() });
+    },
+
     async ownerDeleteProperty(id: string) {
       const ref = doc(db, "properties", id);
       const snap = await getDoc(ref);

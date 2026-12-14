@@ -42,3 +42,13 @@ describe("service dates (Eastern time)", () => {
     expect(isBeforeCancelCutoff("2026-11-20", monNoon)).toBe(false);
   });
 });
+
+describe("2027 holidays", () => {
+  it("closes MLK Day, Juneteenth (observed) and the other major holidays", () => {
+    const jan = new Date("2027-01-11T17:00:00Z");
+    expect(serviceDateProblem("2027-01-18", jan)).toBe("closed");
+    const june = new Date("2027-06-07T17:00:00Z");
+    expect(serviceDateProblem("2027-06-18", june)).toBe("closed");
+    expect(serviceDateProblem("2027-06-17", june)).toBeNull();
+  });
+});

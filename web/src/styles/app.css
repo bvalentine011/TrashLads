@@ -493,3 +493,9 @@ dialog::backdrop { background: rgb(16 42 38 / .55); }
 .day-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
 .day-actions:empty { display: none; }
 .day-head-empty { cursor: default; padding-top: .55rem; padding-bottom: .55rem; grid-template-columns: 4.2rem minmax(0, 1fr); }
+
+/* ---------- closed nights ---------- */
+.tag-closed { display: inline-block; margin-left: .5rem; padding: .05rem .5rem; border-radius: 999px; background: var(--tint); color: var(--forest); font-size: .72rem; font-weight: 800; vertical-align: 1px; }
+.closed-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.closed-list li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; background: var(--white); border: 1px solid var(--line); border-radius: var(--r-card); padding: .75rem 1rem; }
+.closed-list li > span:first-child { display: grid; gap: .1rem; }

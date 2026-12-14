@@ -6,6 +6,8 @@ import type { AuditEntry, Booking, BookingStatus, DiscountCode, Property, Refund
  */
 export interface Store {
   getUser(uid: string): Promise<UserRecord | null>;
+  /** Nights the owner closed from the app (date → reason). Holidays are in config. */
+  ownerClosedNights(): Promise<Record<string, string>>;
   setRegistrationTerms(uid: string, version: string, acceptedAt: string): Promise<void>;
   /**
    * Appends to the permanent acceptance history. Never updates or deletes. With an `id`,

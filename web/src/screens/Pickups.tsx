@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { PickupPhoto } from "../components/PickupPhoto";
 import { Dialog, Load, shortRef, StarPicker, Stars, StatusBadge } from "../components/ui";
-import { useData, useLive } from "../data/DataContext";
+import { useData, useLive, useClosedNights } from "../data/DataContext";
 import { bookableDates, canCancel, clock, easternNow, formatDate, money, SCHEDULE, weekday } from "../data/rules";
 import type { Booking, RefundRequest, Review } from "../data/types";
 import { usePickupUpdates } from "../data/updates";
@@ -264,7 +264,8 @@ function RescheduleDialog({ booking, onClose, onDone }: { booking: Booking | nul
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { setDate(null); setError(null); }, [booking?.id]);
-  const dates = bookableDates().filter((d) => d.date !== booking?.serviceDate);
+  const closedNights = useClosedNights();
+  const dates = bookableDates(new Date(), new Set(), closedNights).filter((d) => d.date !== booking?.serviceDate);
 
   async function go() {
     if (!booking || !date) return;

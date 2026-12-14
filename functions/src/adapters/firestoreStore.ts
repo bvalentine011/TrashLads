@@ -40,6 +40,12 @@ export class FirestoreStore implements Store {
   private refunds = () => this.db.collection("refundRequests");
   private events = () => this.db.collection("webhookEvents");
 
+  async ownerClosedNights(): Promise<Record<string, string>> {
+    const s = await this.db.collection("settings").doc("closedNights").get();
+    const nights = s.get("nights");
+    return nights && typeof nights === "object" ? (nights as Record<string, string>) : {};
+  }
+
   async getUser(uid: string): Promise<UserRecord | null> {
     const s = await this.users().doc(uid).get();
     return s.exists ? ({ uid, ...s.data() } as UserRecord) : null;

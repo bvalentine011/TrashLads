@@ -3,8 +3,8 @@ import { Link } from "react-router-dom";
 import { PickupPhoto } from "../components/PickupPhoto";
 import { compressPhoto } from "../data/photo";
 import { Dialog, Load, Plate, shortRef, StatusBadge } from "../components/ui";
-import { useData, useLive } from "../data/DataContext";
-import { addDays, clock, easternNow, formatDate, loadLabel, money, SCHEDULE, weekday } from "../data/rules";
+import { useClosedNights, useData, useLive } from "../data/DataContext";
+import { addDays, clock, closedReason, easternNow, formatDate, loadLabel, money, SCHEDULE, weekday } from "../data/rules";
 import type { Booking, BookingStatus, Property, RefundRequest } from "../data/types";
 import type { PushStatus } from "../data/push";
 import { PUSH_HELP } from "./Account";
@@ -54,6 +54,7 @@ export function Owner() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  const closedNights = useClosedNights();
   useEffect(() => setToggled({}), [monday]);
   useEffect(() => {
     // The owner list includes paused and deleted communities, so every booking shows a real name.
@@ -105,6 +106,7 @@ export function Owner() {
           <p className="page-sub">{`${formatDate(monday, "short")} – ${formatDate(addDays(monday, 4), "short")}, pickups ${clock(SCHEDULE.windowStartMinutes)}–${clock(SCHEDULE.windowEndMinutes)}`}</p>
         </div>
         <div className="week-nav" role="group" aria-label="Choose a week">
+          <Link to="/owner/closed" className="btn btn-outline btn-sm">Closed nights</Link>
           <button className="btn btn-outline btn-sm" aria-label="Previous week" onClick={() => setMonday(addDays(monday, -7))}>‹</button>
           {monday !== current && <button className="btn btn-outline btn-sm" onClick={() => setMonday(current)}>This week</button>}
           <button className="btn btn-outline btn-sm" aria-label="Next week" onClick={() => setMonday(addDays(monday, 7))}>›</button>
@@ -143,12 +145,13 @@ export function Owner() {
             const expanded = stops.length > 0 && isOpen(date);
             const isToday = date === today;
             const past = date < today;
+            const closedWhy = closedReason(date, closedNights);
             return (
               <li key={date} className={`day${isToday ? " today" : ""}${stops.length ? "" : " day-none"}${past ? " past" : ""}`}>
                 {!stops.length ? (
                   <div className="day-head day-head-empty">
                     <span className="day-date"><b>{formatDate(date, "day").split(",")[0]}</b><span>{formatDate(date, "short")}</span></span>
-                    <span className="muted">No pickups{isToday ? " tonight" : ""}{waiting ? `, ${waiting} waiting on payment` : ""}</span>
+                    <span className="muted">{closedWhy ? `Closed: ${closedWhy}` : `No pickups${isToday ? " tonight" : ""}`}{waiting ? `, ${waiting} waiting on payment` : ""}</span>
                   </div>
                 ) : (
                 <button
@@ -166,6 +169,7 @@ export function Owner() {
                       <>
                         <b>{stops.length} {stops.length === 1 ? "stop" : "stops"}</b>{`, ${bags} ${bags === 1 ? "bag" : "bags"}`}
                         {isToday && <span className="tag-tonight">Tonight</span>}
+                        {closedWhy && <span className="tag-closed">Closed: {closedWhy}</span>}
                         <span className="day-sub">
                           {toDo ? `${toDo} to do` : done === stops.length ? "All done" : ""}
                           {done && toDo ? `, ${done} done` : ""}

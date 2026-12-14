@@ -88,6 +88,10 @@ export interface DataSource {
   ownerListProperties(): Promise<Property[]>;
   /** Owner: add a community (no id) or update one. Returns its id. */
   ownerSaveProperty(p: PropertyInput): Promise<string>;
+  /** Nights the owner closed from the app (date → reason). Anyone can read them. */
+  watchClosedNights(cb: (nights: Record<string, string>) => void): Unsubscribe;
+  /** Owner: close a night (with a reason), or reopen it with reason null. */
+  ownerSetClosedNight(date: string, reason: string | null): Promise<void>;
   /** Removes a community from the owner's list and the booking page. Refused while it has upcoming pickups. */
   ownerDeleteProperty(id: string): Promise<void>;
   ownerUpdateSupport(id: string, status: SupportStatus, note?: string): Promise<void>;

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Load, Timeline } from "../components/ui";
-import { useData } from "../data/DataContext";
+import { useData, useClosedNights } from "../data/DataContext";
 import { useDraft } from "../data/draft";
 import { bookableDates, loadLabel, CAPACITY, clock, formatDate, money, PRICING, SCHEDULE, totalFor, weekday } from "../data/rules";
 import type { Property } from "../data/types";
@@ -46,7 +46,8 @@ export function Book() {
     }));
   }, [user]);
 
-  const dates = useMemo(() => bookableDates(new Date(), full), [full]);
+  const closedNights = useClosedNights();
+  const dates = useMemo(() => bookableDates(new Date(), full, closedNights), [full, closedNights]);
   useEffect(() => {
     data.listProperties().then(setProperties).catch(() => setProperties([]));
     data

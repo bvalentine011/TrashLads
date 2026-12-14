@@ -148,6 +148,7 @@ export async function createBookingPayment(ctx: Ctx, caller: Caller, raw: unknow
   const now = ctx.now();
   await requireCurrentRegistrationTerms(ctx, caller.uid);
   const req = validateRequest(raw, now);
+  await assertNotOwnerClosed(ctx, req.serviceDate);
   const property = await ctx.store.getProperty(req.propertyId);
   assertPropertyServed(property);
   const customerId = await ensureStripeCustomer(ctx, caller);
@@ -269,4 +270,10 @@ export async function expireHolds(ctx: Ctx, limit = 100): Promise<{ expired: num
     }
   }
   return { expired, skipped };
+}
+
+/** Nights the owner closed from the app (weather, a day off). Holidays are checked in serviceDateProblem. */
+export async function assertNotOwnerClosed(ctx: Ctx, serviceDate: string): Promise<void> {
+  const closed = await ctx.store.ownerClosedNights();
+  if (closed[serviceDate]) throw new AppError("invalid-argument", DATE_MESSAGES.closed, "date-closed");
 }

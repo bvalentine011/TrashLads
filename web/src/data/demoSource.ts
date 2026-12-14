@@ -79,6 +79,7 @@ export function createDemoSource(): DataSource {
   const users = new Map<string, SessionUser>(saved ? saved.users.map((u) => [u.uid, u]) : [[RESIDENT.uid, { ...RESIDENT }], [OWNER.uid, { ...OWNER }]]);
   let session: SessionUser | null = saved?.session ? users.get(saved.session) ?? null : null;
   const bookings = new Map((saved?.bookings ?? sampleBookings()).map((b) => [b.id, b]));
+  const closedNights: Record<string, string> = {};
   let demoPush = false;
   const demoDiscounts = new Map<string, DiscountCode>([
     ["WELCOME30", { code: "WELCOME30", description: "30% off your first pickup", percentOff: 30, newCustomersOnly: true, active: true, redemptions: 0 }],
@@ -248,7 +249,7 @@ export function createDemoSource(): DataSource {
       if (b.status !== "confirmed") throw new Error("Only booked pickups that haven't started can be rescheduled.");
       if (!canCancel(b.serviceDate)) throw new Error("It's past 5 PM on your pickup day. Send a request from Help and we'll review it.");
       if (b.serviceDate === serviceDate) throw new Error("Pick a different night.");
-      if (!bookableDates().some((d) => d.date === serviceDate && d.available)) throw new Error("That night isn't available. Choose another night.");
+      if (!bookableDates(new Date(), new Set(), closedNights).some((d) => d.date === serviceDate && d.available)) throw new Error("That night isn't available. Choose another night.");
       b.reschedules = [...(b.reschedules ?? []), { from: b.serviceDate, to: serviceDate, at: new Date().toISOString() }];
       b.serviceDate = serviceDate;
       emit();
@@ -460,6 +461,16 @@ export function createDemoSource(): DataSource {
       for (let i = 2; PROPERTIES.some((x) => x.id === id); i++) id = `${slugFor(p.name)}-${i}`;
       PROPERTIES.push({ id, name: p.name.trim(), address: (p.address ?? "").trim(), placementStartMinutes: p.placementStartMinutes, enabled: p.enabled, approved: true, buildings: [] });
       return id;
+    },
+    watchClosedNights(cb) {
+      return watch(() => ({ ...closedNights }), cb);
+    },
+    async ownerSetClosedNight(date, reason) {
+      owner();
+      await wait();
+      if (reason === null) delete closedNights[date];
+      else closedNights[date] = reason.trim().slice(0, 40) || "Closed";
+      emit();
     },
     async ownerDeleteProperty(pid: string) {
       owner();

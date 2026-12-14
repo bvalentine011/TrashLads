@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { bookableDates, clock, money, PRICING, SCHEDULE, totalFor } from "../data/rules";
 import { Bags, Load, Stars, Timeline } from "../components/ui";
-import { useData } from "../data/DataContext";
+import { useData, useClosedNights } from "../data/DataContext";
 import type { Property, Review } from "../data/types";
 
 const STEPS = [
@@ -13,7 +13,7 @@ const STEPS = [
 ];
 
 export function Home() {
-  const today = bookableDates()[0];
+  const today = bookableDates(new Date(), new Set(), useClosedNights())[0];
   const sameDayOpen = today?.isToday && today.available;
   return (
     <div className="home">

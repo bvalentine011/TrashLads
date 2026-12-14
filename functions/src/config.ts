@@ -36,8 +36,12 @@ export const SCHEDULE = {
   bookingHorizonDays: 21,
   /** Weeknights only: Monday (1) to Friday (5). */
   serviceWeekdays: [1, 2, 3, 4, 5] as const,
-  /** Nights with no service. Keep this list in sync with the booking calendar. */
-  closedDates: ["2026-11-26", "2026-11-27", "2026-12-24", "2026-12-25", "2027-01-01"] as const,
+  /**
+   * Holidays with no service. Keep in sync with SCHEDULE in web/src/data/rules.ts.
+   * 2027: Juneteenth (Sat) is observed Fri 6/18, July 4 (Sun) on Mon 7/5, New Year's 2028 (Sat) on Fri 12/31.
+   * Other nights the owner closes live in Firestore: settings/closedNights.
+   */
+  closedDates: ["2026-11-26", "2026-11-27", "2026-12-24", "2026-12-25", "2027-01-01", "2027-01-18", "2027-05-31", "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-11-26", "2027-12-24", "2027-12-31"] as const,
 } as const;
 
 /** Trash Lads Privacy Policy (web/src/screens/Privacy.tsx). Keep in step with PRIVACY there. */

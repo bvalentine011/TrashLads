@@ -19,8 +19,9 @@ export const SCHEDULE = {
   sameDayCutoffMinutes: 22 * 60,
   cancelCutoffMinutes: 17 * 60,
   bookingHorizonDays: 21,
-  closedDates: ["2026-11-26", "2026-11-27", "2026-12-24", "2026-12-25", "2027-01-01"] as readonly string[],
-  closedReasons: { "2026-11-26": "Thanksgiving", "2026-11-27": "Holiday", "2026-12-24": "Holiday", "2026-12-25": "Christmas", "2027-01-01": "New Year's Day" } as Record<string, string>,
+  /** Holidays (keep in sync with functions/src/config.ts). Nights the owner closes come from Firestore. */
+  closedDates: ["2026-11-26", "2026-11-27", "2026-12-24", "2026-12-25", "2027-01-01", "2027-01-18", "2027-05-31", "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-11-26", "2027-12-24", "2027-12-31"] as readonly string[],
+  closedReasons: { "2026-11-26": "Thanksgiving", "2026-11-27": "Day after Thanksgiving", "2026-12-24": "Christmas Eve", "2026-12-25": "Christmas", "2027-01-01": "New Year's Day", "2027-01-18": "MLK Day", "2027-05-31": "Memorial Day", "2027-06-18": "Juneteenth", "2027-07-05": "Independence Day", "2027-09-06": "Labor Day", "2027-11-25": "Thanksgiving", "2027-11-26": "Day after Thanksgiving", "2027-12-24": "Christmas Eve", "2027-12-31": "New Year's" } as Record<string, string>,
 };
 /** The Trash Lads Terms and Conditions. Keep in step with TERMS in functions/src/config.ts. */
 export const TERMS = {
@@ -79,7 +80,7 @@ export function formatDate(iso: string, style: "long" | "short" | "day" = "long"
 export type DateState = { date: string; available: boolean; reason?: string; isToday: boolean };
 
 /** Weeknights from today through the booking horizon, with why any are closed. */
-export function bookableDates(now = new Date(), full: Set<string> = new Set()): DateState[] {
+export function bookableDates(now = new Date(), full: Set<string> = new Set(), ownerClosed: Record<string, string> = {}): DateState[] {
   const today = easternNow(now);
   const out: DateState[] = [];
   for (let i = 0; i <= SCHEDULE.bookingHorizonDays; i++) {
@@ -89,6 +90,7 @@ export function bookableDates(now = new Date(), full: Set<string> = new Set()): 
     const isToday = i === 0;
     if (isToday && today.minutes >= SCHEDULE.sameDayCutoffMinutes) continue;
     if (SCHEDULE.closedDates.includes(date)) out.push({ date, available: false, reason: SCHEDULE.closedReasons[date] ?? "Closed", isToday });
+    else if (ownerClosed[date]) out.push({ date, available: false, reason: ownerClosed[date] || "Closed", isToday });
     else if (full.has(date)) out.push({ date, available: false, reason: "Full", isToday });
     else out.push({ date, available: true, isToday });
   }
@@ -110,3 +112,9 @@ export const STATUS_LABEL: Record<string, string> = {
   payment_failed: "Payment failed",
   expired: "Not paid",
 };
+
+/** Why a night is closed (holiday or owner-closed), or undefined if it's open. */
+export function closedReason(date: string, ownerClosed: Record<string, string> = {}): string | undefined {
+  if (SCHEDULE.closedDates.includes(date)) return SCHEDULE.closedReasons[date] ?? "Closed";
+  return ownerClosed[date] || undefined;
+}
