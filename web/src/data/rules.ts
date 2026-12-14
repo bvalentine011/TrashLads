@@ -20,8 +20,8 @@ export const SCHEDULE = {
   cancelCutoffMinutes: 17 * 60,
   bookingHorizonDays: 21,
   /** Holidays (keep in sync with functions/src/config.ts). Nights the owner closes come from Firestore. */
-  closedDates: ["2026-11-26", "2026-11-27", "2026-12-24", "2026-12-25", "2027-01-01", "2027-01-18", "2027-05-31", "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-11-26", "2027-12-24", "2027-12-31"] as readonly string[],
-  closedReasons: { "2026-11-26": "Thanksgiving", "2026-11-27": "Day after Thanksgiving", "2026-12-24": "Christmas Eve", "2026-12-25": "Christmas", "2027-01-01": "New Year's Day", "2027-01-18": "MLK Day", "2027-05-31": "Memorial Day", "2027-06-18": "Juneteenth", "2027-07-05": "Independence Day", "2027-09-06": "Labor Day", "2027-11-25": "Thanksgiving", "2027-11-26": "Day after Thanksgiving", "2027-12-24": "Christmas Eve", "2027-12-31": "New Year's" } as Record<string, string>,
+  closedDates: ["2026-11-26", "2026-11-27", "2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01", "2027-01-18", "2027-05-31", "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-11-26", "2027-12-24", "2027-12-31"] as readonly string[],
+  closedReasons: { "2026-11-26": "Thanksgiving", "2026-11-27": "Day after Thanksgiving", "2026-12-24": "Christmas Eve", "2026-12-25": "Christmas", "2026-12-31": "New Year's Eve", "2027-01-01": "New Year's Day", "2027-01-18": "MLK Day", "2027-05-31": "Memorial Day", "2027-06-18": "Juneteenth", "2027-07-05": "Independence Day", "2027-09-06": "Labor Day", "2027-11-25": "Thanksgiving", "2027-11-26": "Day after Thanksgiving", "2027-12-24": "Christmas Eve", "2027-12-31": "New Year's" } as Record<string, string>,
 };
 /** The Trash Lads Terms and Conditions. Keep in step with TERMS in functions/src/config.ts. */
 export const TERMS = {
