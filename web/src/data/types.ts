@@ -41,6 +41,8 @@ export interface Property {
 
 export interface Booking {
   id: string;
+  /** Set when booked automatically from the customer's repeat pickups. */
+  repeatPlanId?: string;
   uid: string;
   propertyId: string;
   buildingLabel: string;
@@ -186,4 +188,48 @@ export interface Review {
   status: ReviewStatus;
   createdAt: string;
   updatedAt: string;
+}
+
+/** A customer's repeat pickups (functions/src/domain/types.ts has the full field notes). */
+export interface RepeatPlan {
+  uid: string;
+  status: "active" | "paused";
+  pausedReason?: "customer" | "card_declined";
+  /** 1 (Monday) to 5 (Friday). */
+  weekdays: number[];
+  propertyId: string;
+  buildingLabel: string;
+  unitLabel: string;
+  bagCount: number;
+  boxes?: boolean;
+  instructions?: string;
+  contact: { name: string; phone: string; email?: string };
+  card?: { brand?: string; last4?: string };
+  skipDates: string[];
+  consecutiveFailures: number;
+  consent: { version: string; text: string; acceptedAt: string };
+  lastRun?: { date: string; outcome: "booked" | "declined" | "skipped" | "full" | "unavailable"; bookingId?: string };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RepeatPlanInput {
+  weekdays: number[];
+  propertyId: string;
+  buildingLabel?: string;
+  unitLabel: string;
+  bagCount: number;
+  boxes?: boolean;
+  instructions?: string;
+  contact: { name: string; phone: string; email?: string };
+  acceptedServiceTermsVersion: string;
+  acceptedPlacementPolicy: boolean;
+  /** Present when the customer ticked the repeat authorization. */
+  consentVersion?: string;
+  /** Present when a new card was just entered. */
+  setupIntentId?: string;
+}
+
+export interface Features {
+  repeatPickups: boolean;
 }

@@ -2,7 +2,7 @@ import type { Firestore, Transaction } from "firebase-admin/firestore";
 import { FieldValue } from "firebase-admin/firestore";
 import { AppError } from "../domain/errors";
 import type { PickupPhoto, Store, TermsAcceptance } from "../domain/ports";
-import { ACTIVE_STATUSES, type AuditEntry, type Booking, type DiscountCode, type BookingStatus, type Property, type RefundRequest, type Review, type UserRecord } from "../domain/types";
+import { ACTIVE_STATUSES, type AuditEntry, type Booking, type DiscountCode, type BookingStatus, type Property, type RefundRequest, type RepeatPlan, type Review, type UserRecord } from "../domain/types";
 
 /**
  * Collections
@@ -44,6 +44,35 @@ export class FirestoreStore implements Store {
     const s = await this.db.collection("settings").doc("closedNights").get();
     const nights = s.get("nights");
     return nights && typeof nights === "object" ? (nights as Record<string, string>) : {};
+  }
+
+  async repeatPickupsEnabled(): Promise<boolean> {
+    const s = await this.db.collection("settings").doc("features").get();
+    return s.get("repeatPickups") === true;
+  }
+
+  async getRepeatPlan(uid: string): Promise<RepeatPlan | null> {
+    const s = await this.db.collection("repeatPlans").doc(uid).get();
+    return s.exists ? (s.data() as RepeatPlan) : null;
+  }
+
+  async putRepeatPlan(plan: RepeatPlan): Promise<void> {
+    await this.db.collection("repeatPlans").doc(plan.uid).set(plan);
+  }
+
+  async patchRepeatPlan(uid: string, patch: Partial<RepeatPlan>): Promise<void> {
+    // An undefined value means "remove this field" (e.g. pausedReason when resuming).
+    const data = Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v === undefined ? FieldValue.delete() : v]));
+    await this.db.collection("repeatPlans").doc(uid).set(data, { merge: true });
+  }
+
+  async deleteRepeatPlan(uid: string): Promise<void> {
+    await this.db.collection("repeatPlans").doc(uid).delete();
+  }
+
+  async listActiveRepeatPlans(): Promise<RepeatPlan[]> {
+    const q = await this.db.collection("repeatPlans").where("status", "==", "active").get();
+    return q.docs.map((d) => d.data() as RepeatPlan);
   }
 
   async getUser(uid: string): Promise<UserRecord | null> {

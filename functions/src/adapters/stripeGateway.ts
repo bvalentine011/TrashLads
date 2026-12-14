@@ -1,5 +1,5 @@
 import Stripe from "stripe";
-import type { CreatePaymentIntentInput, GatewayPaymentIntent, GatewayPaymentMethod, PaymentGateway } from "../domain/ports";
+import type { CreatePaymentIntentInput, GatewayPaymentIntent, GatewayPaymentMethod, OffSessionChargeInput, PaymentGateway } from "../domain/ports";
 
 const idOf = (v: string | { id: string } | null | undefined): string | null => (v == null ? null : typeof v === "string" ? v : v.id);
 
@@ -107,13 +107,45 @@ export class StripeGateway implements PaymentGateway {
     return { id: r.id, status: r.status ?? "pending", amount: r.amount };
   }
 
-  async createSetupIntent(customerId: string, metadata: Record<string, string>, idempotencyKey: string) {
+  async createSetupIntent(customerId: string, metadata: Record<string, string>, idempotencyKey: string, usage: "on_session" | "off_session" = "on_session") {
     const si = await this.stripe.setupIntents.create(
-      { customer: customerId, usage: "on_session", allowed_payment_method_types: ["card"], metadata },
+      { customer: customerId, usage, allowed_payment_method_types: ["card"], metadata },
       { idempotencyKey },
     );
     if (!si.client_secret) throw new Error("SetupIntent has no client secret");
     return { id: si.id, clientSecret: si.client_secret };
+  }
+
+  async retrieveSetupIntent(id: string) {
+    const si = await this.stripe.setupIntents.retrieve(id);
+    return { id: si.id, status: si.status, customerId: idOf(si.customer as string | { id: string } | null), paymentMethodId: idOf(si.payment_method as string | { id: string } | null), usage: si.usage, metadata: (si.metadata ?? {}) as Record<string, string> };
+  }
+
+  async chargeSavedCard(input: OffSessionChargeInput, idempotencyKey: string) {
+    try {
+      const pi = await this.stripe.paymentIntents.create(
+        {
+          amount: input.amountCents,
+          currency: input.currency,
+          customer: input.customerId,
+          payment_method: input.paymentMethodId,
+          allowed_payment_method_types: ["card"],
+          off_session: true,
+          confirm: true,
+          description: input.description,
+          metadata: input.metadata,
+        },
+        { idempotencyKey },
+      );
+      if (pi.status === "succeeded" || pi.status === "processing") return { id: pi.id, status: pi.status as "succeeded" | "processing" };
+      // Needs the customer (e.g. their bank wants a code): don't leave it hanging.
+      try { await this.stripe.paymentIntents.cancel(pi.id); } catch { /* already final */ }
+      return { id: pi.id, status: "failed" as const, message: "The bank asked the customer to confirm this payment." };
+    } catch (err) {
+      const e = err as { type?: string; message?: string; raw?: { payment_intent?: { id?: string } } };
+      if (e.type === "StripeCardError") return { id: e.raw?.payment_intent?.id ?? null, status: "failed" as const, message: e.message };
+      throw err;
+    }
   }
 
   async retrievePaymentMethod(id: string): Promise<GatewayPaymentMethod> {

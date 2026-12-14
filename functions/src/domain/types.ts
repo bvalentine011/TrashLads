@@ -79,6 +79,10 @@ export interface Booking {
   reschedules?: { from: string; to: string; at: string }[];
   /** Proof-of-pickup photo, required to complete a stop. The image itself is in pickupPhotos/{bookingId}. */
   photo?: { takenAt: string; expiresAt: string; bytes: number };
+  /** Set when the pickup was booked automatically from the customer's repeat pickups. */
+  repeatPlanId?: string;
+  /** Set on a declined repeat charge that paused the customer's repeat pickups. */
+  repeatPlanPaused?: boolean;
   /** When and by whom the pickup was canceled. */
   canceledAt?: string;
   canceledBy?: "customer" | "owner";
@@ -147,6 +151,42 @@ export interface Review {
   rating: 1 | 2 | 3 | 4 | 5;
   comment: string;
   status: ReviewStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * A customer's repeat pickups: the same nights every week, booked and charged to their saved card
+ * around noon the day before each pickup. One per customer; the document id is their uid.
+ */
+export interface RepeatPlan {
+  uid: string;
+  status: "active" | "paused";
+  /** Why it's paused: the customer paused it, or two declined charges in a row. */
+  pausedReason?: "customer" | "card_declined";
+  /** Weeknights, 1 (Monday) to 5 (Friday). */
+  weekdays: number[];
+  propertyId: string;
+  buildingLabel: string;
+  unitLabel: string;
+  bagCount: number;
+  boxes?: boolean;
+  instructions?: string;
+  contact: { name: string; phone: string; email?: string };
+  /** Card saved for charges without the customer present (SetupIntent with usage off_session). */
+  paymentMethodId: string;
+  stripeCustomerId: string;
+  /** Live or test Stripe mode the card was saved in; charges only run in the same mode. */
+  livemode: boolean;
+  card?: { brand?: string; last4?: string };
+  /** Service terms version accepted when the plan was set up (copied onto each booking). */
+  serviceTermsVersion: string;
+  /** Nights the customer chose to skip (YYYY-MM-DD). */
+  skipDates: string[];
+  consecutiveFailures: number;
+  /** The exact authorization the customer agreed to. */
+  consent: { version: string; text: string; acceptedAt: string };
+  lastRun?: { date: string; outcome: "booked" | "declined" | "skipped" | "full" | "unavailable"; bookingId?: string };
   createdAt: string;
   updatedAt: string;
 }

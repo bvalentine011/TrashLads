@@ -501,6 +501,36 @@ ${button("View My Pickups", `${SITE.url}/pickups`)}
   return { subject: `Your ${amount} refund is on its way`, html, text };
 }
 
+export interface RepeatDeclinedInput {
+  name?: string;
+  serviceDate: string;
+  amountCents: number;
+  card?: { brand?: string; last4?: string };
+  /** True when this was the second decline in a row and repeat pickups are now paused. */
+  paused: boolean;
+}
+
+export function repeatDeclinedEmail(r: RepeatDeclinedInput): EmailContent {
+  const who = firstName(r.name);
+  const day = longDate(r.serviceDate);
+  const card = r.card?.last4 ? `your ${r.card.brand ? r.card.brand[0].toUpperCase() + r.card.brand.slice(1) : "card"} ending in ${r.card.last4}` : "your card";
+  const headline = r.paused ? "Your repeat pickups are paused." : `We couldn't charge ${card}.`;
+  const lead = `Hi ${who}, the ${money(r.amountCents)} charge for your ${day} pickup was declined, so that pickup isn't booked. You weren't charged.`;
+  const next = r.paused
+    ? "This is the second declined charge in a row, so we've paused your repeat pickups. Update your card and turn them back on from My Pickups."
+    : "Your other repeat pickups stay on, and we'll try again before the next one. To avoid another miss, update your card from My Pickups.";
+  const html = frame(
+    headline,
+    `<h1 style="margin:0 0 10px;font-size:26px;line-height:1.2;color:${C.forest};">${escapeHtml(headline)}</h1>
+<p style="margin:0 0 14px;">${escapeHtml(lead)}</p>
+<p style="margin:0 0 4px;">${escapeHtml(next)}</p>
+${button(r.paused ? "Update card and resume" : "Update my card", `${SITE.url}/repeat`)}
+<p style="margin:18px 0 0;color:${C.muted};font-size:14px;">Still need that pickup? You can book it yourself from the app until 10 PM on the pickup night. Questions? Just reply to this email.</p>`,
+  );
+  const text = [headline, "", lead, "", next, "", `Repeat pickups: ${SITE.url}/repeat`].join("\n");
+  return { subject: r.paused ? "Your Trash Lads repeat pickups are paused" : `Card declined: your ${day} pickup isn't booked`, html, text };
+}
+
 export interface OwnerNewBookingInput {
   bookingId: string;
   serviceDate: string;

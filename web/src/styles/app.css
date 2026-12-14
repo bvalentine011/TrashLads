@@ -499,3 +499,24 @@ dialog::backdrop { background: rgb(16 42 38 / .55); }
 .closed-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
 .closed-list li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; background: var(--white); border: 1px solid var(--line); border-radius: var(--r-card); padding: .75rem 1rem; }
 .closed-list li > span:first-child { display: grid; gap: .1rem; }
+
+/* Repeat pickups */
+.badge.repeat { background: var(--tint); color: var(--forest); }
+.repeat-link { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; text-decoration: none; color: inherit; border-left: 4px solid var(--hivis); }
+.repeat-link > span:first-child { display: grid; gap: .15rem; }
+.repeat-link strong { color: var(--forest); }
+.repeat-link.paused { border-left-color: var(--danger); }
+.repeat-grid { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 880px) { .repeat-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; } }
+.repeat-plan { display: grid; gap: .9rem; }
+.repeat-card { max-width: 560px; }
+.repeat-nights { list-style: none; margin: 0; padding: 0; display: grid; }
+.repeat-nights li { display: grid; grid-template-columns: 7.5rem 1fr auto; align-items: center; gap: .75rem; padding: .6rem 0; border-top: 1px solid var(--line); }
+.repeat-nights li.off .rn-date { color: var(--moss); text-decoration: line-through; }
+.rn-date { font-weight: 700; color: var(--forest); }
+.weeknights { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .5rem; }
+.wk { min-height: 56px; border-radius: var(--r-ctl); border: 2px solid var(--line); background: var(--white, #fff); font: inherit; font-weight: 800; font-size: 1.05rem; color: var(--forest); cursor: pointer; }
+.wk[aria-pressed="true"] { background: var(--forest); border-color: var(--forest); color: var(--paper); }
+.wk:focus-visible { outline: 3px solid var(--hivis); outline-offset: 2px; }
+.check.consent { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-ctl); padding: .8rem; }
+@media (max-width: 520px) { .repeat-nights li { grid-template-columns: 1fr auto; } .rn-state { grid-column: 1; grid-row: 2; } }

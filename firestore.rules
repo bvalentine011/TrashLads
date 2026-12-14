@@ -115,6 +115,21 @@ service cloud.firestore {
         && request.resource.data.nights.size() <= 200;
     }
 
+    // Feature switches the owner flips from the app. Everyone reads them so the app shows the right screens.
+    match /settings/features {
+      allow read: if true;
+      allow write: if isOwner()
+        && request.resource.data.keys().hasOnly(['repeatPickups', 'updatedAt'])
+        && (!('repeatPickups' in request.resource.data) || request.resource.data.repeatPickups is bool);
+    }
+
+    // Repeat pickups: the customer reads their own plan; only the server writes (card checks, consent, charges).
+    // The owner reads all of them for the route view.
+    match /repeatPlans/{uid} {
+      allow read: if isSelf(uid) || isOwner();
+      allow write: if false;
+    }
+
     match /discountCodes/{code} {
       allow read: if isOwner();
       allow create, update: if isOwner() && validDiscount(code, request.resource.data);

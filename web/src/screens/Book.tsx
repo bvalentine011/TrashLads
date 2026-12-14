@@ -243,12 +243,12 @@ export function Book() {
 }
 
 /** The 7 choices: 1-3 bags, or flattened boxes alone or with 1-3 bags. */
-const LOADS: { bags: 0 | 1 | 2 | 3; boxes: boolean }[] = [
+export const LOADS: { bags: 0 | 1 | 2 | 3; boxes: boolean }[] = [
   { bags: 1, boxes: false }, { bags: 2, boxes: false }, { bags: 3, boxes: false },
   { bags: 0, boxes: true }, { bags: 1, boxes: true }, { bags: 2, boxes: true }, { bags: 3, boxes: true },
 ];
 
-function LoadOption({ bags, boxes, checked, onPick }: { bags: number; boxes: boolean; checked: boolean; onPick: () => void }) {
+export function LoadOption({ bags, boxes, checked, onPick }: { bags: number; boxes: boolean; checked: boolean; onPick: () => void }) {
   return (
     <button type="button" role="radio" aria-checked={checked} className="bagopt" onClick={onPick}>
       <Load bags={bags} boxes={boxes} small={boxes && bags > 1} />

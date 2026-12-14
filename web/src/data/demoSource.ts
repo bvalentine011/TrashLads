@@ -2,7 +2,8 @@ import { addDays, bookableDates, CAPACITY, canCancel, easternNow, PRICING, TERMS
 import type { DataSource, PropertyInput, SignUpInput } from "./source";
 import { checkCommunity, deleteBlockedMessage, slugFor, UPCOMING_STATUSES } from "./communities";
 import { buildCustomerList } from "./customers";
-import type { Booking, BookingDraft, DiscountCode, BookingStatus, NightTotals, Property, RefundRequest, Review, SessionUser, SupportRequest, Unsubscribe } from "./types";
+import type { Booking, BookingDraft, DiscountCode, BookingStatus, Features, NightTotals, Property, RefundRequest, RepeatPlan, Review, SessionUser, SupportRequest, Unsubscribe } from "./types";
+import { firstChangeableDate, REPEAT, repeatConsentText } from "./repeat";
 
 /**
  * In-memory stand-in for Firebase, for `npm run dev:demo`. Same rules as the
@@ -80,6 +81,8 @@ export function createDemoSource(): DataSource {
   let session: SessionUser | null = saved?.session ? users.get(saved.session) ?? null : null;
   const bookings = new Map((saved?.bookings ?? sampleBookings()).map((b) => [b.id, b]));
   const closedNights: Record<string, string> = {};
+  const features: Features = { repeatPickups: false };
+  const repeatPlans = new Map<string, RepeatPlan>();
   let demoPush = false;
   const demoDiscounts = new Map<string, DiscountCode>([
     ["WELCOME30", { code: "WELCOME30", description: "30% off your first pickup", percentOff: 30, newCustomersOnly: true, active: true, redemptions: 0 }],
@@ -462,6 +465,84 @@ export function createDemoSource(): DataSource {
       PROPERTIES.push({ id, name: p.name.trim(), address: (p.address ?? "").trim(), placementStartMinutes: p.placementStartMinutes, enabled: p.enabled, approved: true, buildings: [] });
       return id;
     },
+    watchFeatures(cb) {
+      return watch(() => ({ ...features }), cb);
+    },
+    async ownerSetFeature(name, on) {
+      owner();
+      await wait();
+      features[name] = on;
+      emit();
+    },
+    watchMyRepeatPlan(cb) {
+      return watch(() => (session ? structuredClone(repeatPlans.get(session.uid) ?? null) : null), cb);
+    },
+    watchRepeatPlans(cb) {
+      return watch(() => [...repeatPlans.values()].map((p) => structuredClone(p)), cb);
+    },
+    async repeatStartSetup() {
+      me();
+      if (!features.repeatPickups) throw new Error("Repeat pickups aren't available yet.");
+      await wait();
+      return { clientSecret: "demo" };
+    },
+    async repeatSave(input) {
+      const u = me();
+      await wait();
+      if (!features.repeatPickups) throw new Error("Repeat pickups aren't available yet.");
+      if (!input.weekdays.length) throw new Error("Choose at least one night.");
+      const existing = repeatPlans.get(u.uid);
+      if (!input.setupIntentId && !existing) throw new Error("Add a card for repeat pickups.");
+      const priceChanged = !existing || existing.bagCount !== input.bagCount || !!existing.boxes !== !!input.boxes;
+      if ((input.setupIntentId || priceChanged) && input.consentVersion !== REPEAT.consentVersion) throw new Error("Agree to the repeat pickup authorization to continue.");
+      const now = new Date().toISOString();
+      repeatPlans.set(u.uid, {
+        uid: u.uid,
+        status: input.setupIntentId || !existing ? "active" : existing.status,
+        pausedReason: input.setupIntentId ? undefined : existing?.pausedReason,
+        weekdays: [...input.weekdays].sort(),
+        propertyId: input.propertyId, buildingLabel: input.buildingLabel ?? "", unitLabel: input.unitLabel.toUpperCase(),
+        bagCount: input.bagCount, boxes: !!input.boxes, instructions: input.instructions, contact: input.contact,
+        card: input.setupIntentId ? { brand: "visa", last4: "4242" } : existing?.card,
+        skipDates: existing?.skipDates ?? [],
+        consecutiveFailures: input.setupIntentId ? 0 : existing?.consecutiveFailures ?? 0,
+        consent: input.consentVersion
+          ? { version: REPEAT.consentVersion, text: repeatConsentText(totalFor(input.bagCount, input.boxes)), acceptedAt: now }
+          : existing!.consent,
+        createdAt: existing?.createdAt ?? now, updatedAt: now,
+      });
+      emit();
+    },
+    async repeatPause() {
+      const p = repeatPlans.get(me().uid);
+      if (!p) throw new Error("You don't have repeat pickups set up.");
+      await wait();
+      Object.assign(p, { status: "paused", pausedReason: "customer", updatedAt: new Date().toISOString() });
+      emit();
+    },
+    async repeatResume() {
+      const p = repeatPlans.get(me().uid);
+      if (!p) throw new Error("You don't have repeat pickups set up.");
+      await wait();
+      Object.assign(p, { status: "active", pausedReason: undefined, consecutiveFailures: 0, updatedAt: new Date().toISOString() });
+      emit();
+    },
+    async repeatStop() {
+      await wait();
+      repeatPlans.delete(me().uid);
+      emit();
+    },
+    async repeatSkip(date, skip) {
+      const p = repeatPlans.get(me().uid);
+      if (!p) throw new Error("You don't have repeat pickups set up.");
+      if (date < firstChangeableDate()) throw new Error("That night is already booked. Cancel it from My Pickups instead.");
+      await wait();
+      const set = new Set(p.skipDates);
+      if (skip) set.add(date); else set.delete(date);
+      p.skipDates = [...set].sort();
+      emit();
+    },
+
     watchClosedNights(cb) {
       return watch(() => ({ ...closedNights }), cb);
     },

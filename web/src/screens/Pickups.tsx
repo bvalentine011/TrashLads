@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { PickupPhoto } from "../components/PickupPhoto";
 import { Dialog, Load, shortRef, StarPicker, Stars, StatusBadge } from "../components/ui";
-import { useData, useLive, useClosedNights } from "../data/DataContext";
+import { useData, useLive, useClosedNights, useFeatures } from "../data/DataContext";
+import { nightsText } from "../data/repeat";
 import { bookableDates, canCancel, clock, easternNow, formatDate, money, SCHEDULE, weekday } from "../data/rules";
-import type { Booking, RefundRequest, Review } from "../data/types";
+import type { Booking, RefundRequest, RepeatPlan, Review } from "../data/types";
 import { usePickupUpdates } from "../data/updates";
 
 type Tab = "upcoming" | "past" | "canceled";
@@ -15,6 +16,8 @@ export function Pickups() {
   const bookings = useLive<Booking[]>((cb) => data.watchMyBookings(cb), [data]);
   const refunds = useLive<RefundRequest[]>((cb) => data.watchMyRefundRequests(cb), [data]) ?? [];
   const reviews = useLive<Review[]>((cb) => data.watchMyReviews(cb), [data]) ?? [];
+  const features = useFeatures();
+  const repeat = useLive<RepeatPlan | null>((cb) => data.watchMyRepeatPlan(cb), [data]);
   const [rating, setRating] = useState<Booking | null>(null);
   const [tab, setTab] = useState<Tab>("upcoming");
   const [cancelling, setCancelling] = useState<Booking | null>(null);
@@ -53,6 +56,20 @@ export function Pickups() {
         <Link to="/book" className="btn btn-primary">Book a pickup</Link>
       </div>
 
+      {(repeat || features.repeatPickups) && (
+        <Link to="/repeat" className={`card pad repeat-link${repeat?.status === "paused" ? " paused" : ""}`}>
+          <span>
+            <strong>Repeat pickups</strong>
+            <span className="muted small">
+              {repeat
+                ? `${nightsText(repeat.weekdays)}${repeat.status === "paused" ? ", paused" : ""}. Skip a night or make changes.`
+                : "Same nights every week, booked for you. No more booking each night."}
+            </span>
+          </span>
+          <span className="btn btn-sm btn-outline" aria-hidden>{repeat ? "Manage" : "Set up"}</span>
+        </Link>
+      )}
+
       <div className="tabs" role="tablist" aria-label="Pickups">
         {(["upcoming", "past", "canceled"] as Tab[]).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} className="tab" onClick={() => setTab(t)}>
@@ -83,7 +100,10 @@ export function Pickups() {
                     <p className="card-date">{formatDate(b.serviceDate)}</p>
                     <p className="muted small">Between {clock(SCHEDULE.windowStartMinutes)} and {clock(SCHEDULE.windowEndMinutes)}</p>
                   </div>
-                  <StatusBadge status={b.status} />
+                  <span className="row" style={{ gap: ".35rem" }}>
+                    {b.repeatPlanId && <span className="badge repeat">Repeat</span>}
+                    <StatusBadge status={b.status} />
+                  </span>
                 </div>
                 <p className="muted small">Unit {b.unitLabel}{b.buildingLabel ? `, ${b.buildingLabel}` : ""}</p>
                 <div className="meta">

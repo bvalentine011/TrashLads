@@ -9,7 +9,7 @@
 import { WELCOME_OFFER_CODE } from "../config";
 import { easternNow } from "../dates";
 import type { Booking, DiscountCode } from "../domain/types";
-import { confirmationEmail, pickedUpEmail, pickupMovedEmail, receiptEmail, refundEmail, welcomeEmail, type EmailContent } from "../emails/templates";
+import { confirmationEmail, pickedUpEmail, pickupMovedEmail, receiptEmail, refundEmail, repeatDeclinedEmail, welcomeEmail, type EmailContent } from "../emails/templates";
 
 export interface OutgoingEmail extends EmailContent {
   to: string;
@@ -194,4 +194,23 @@ export async function sendRefundIfRefunded(
     paidWith: after.paidWith,
   });
   return deliver(deps, `refund:${after.id}:${after.amountRefundedCents}`, "refund", user?.email, content);
+}
+
+/** A repeat pickup's automatic charge was declined: tell the customer (and whether the plan paused). */
+export async function sendRepeatDeclined(
+  deps: EmailDeps,
+  before: Pick<Booking, "status"> | undefined,
+  after: Booking,
+  card?: { brand?: string; last4?: string },
+): Promise<EmailOutcome | "not_applicable"> {
+  if (!after.repeatPlanId || after.status !== "payment_failed" || before?.status === "payment_failed" || after.customerDeletedAt) return "not_applicable";
+  const user = await deps.authUser(after.uid);
+  const content = repeatDeclinedEmail({
+    name: after.contact?.name || user?.name,
+    serviceDate: after.serviceDate,
+    amountCents: after.price.totalCents,
+    card,
+    paused: after.repeatPlanPaused === true,
+  });
+  return deliver(deps, `repeat-declined:${after.id}`, "repeat_declined", user?.email, content);
 }

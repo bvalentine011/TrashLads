@@ -27,6 +27,8 @@ export const SCHEDULE = {
 export const TERMS = {
   registrationTermsVersion: "1.5",
   documentVersion: "1.5",
+  /** Must match TERMS.serviceTermsVersion in functions/src/config.ts. */
+  serviceTermsVersion: "1.5",
   effectiveDate: "December 10, 2026",
   /** Exact checkbox wording; the server stores the same text with each acceptance. */
   registrationStatement: "I have read and agree to the Trash Lads Terms and Conditions.",

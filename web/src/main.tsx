@@ -16,6 +16,7 @@ import { Owner } from "./screens/Owner";
 import { OwnerCustomers } from "./screens/OwnerCustomers";
 import { OwnerCommunities } from "./screens/OwnerCommunities";
 import { OwnerClosed } from "./screens/OwnerClosed";
+import { Repeat } from "./screens/Repeat";
 import { OwnerSupport } from "./screens/OwnerSupport";
 import { Pickups } from "./screens/Pickups";
 import { Review } from "./screens/Review";
@@ -45,6 +46,7 @@ const router = createBrowserRouter([
       { path: "/review", element: <RequireAuth><Review /></RequireAuth> },
       { path: "/confirmation/:id", element: <RequireAuth><Confirmation /></RequireAuth> },
       { path: "/pickups", element: <RequireAuth><Pickups /></RequireAuth> },
+      { path: "/repeat", element: <RequireAuth><Repeat /></RequireAuth> },
       { path: "/help", element: <Help /> },
       { path: "/account", element: <RequireAuth><Account /></RequireAuth> },
       { path: "/owner", element: <RequireAuth owner><Owner /></RequireAuth> },

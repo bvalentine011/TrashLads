@@ -1,4 +1,4 @@
-import type { AuditEntry, Booking, BookingStatus, DiscountCode, Property, RefundRequest, UserRecord, Review } from "./types";
+import type { AuditEntry, Booking, BookingStatus, DiscountCode, Property, RefundRequest, RepeatPlan, UserRecord, Review } from "./types";
 
 /**
  * Persistence the services need. The Firestore adapter implements every method
@@ -8,6 +8,13 @@ export interface Store {
   getUser(uid: string): Promise<UserRecord | null>;
   /** Nights the owner closed from the app (date → reason). Holidays are in config. */
   ownerClosedNights(): Promise<Record<string, string>>;
+  /** Owner switch in Firestore settings/features. */
+  repeatPickupsEnabled(): Promise<boolean>;
+  getRepeatPlan(uid: string): Promise<RepeatPlan | null>;
+  putRepeatPlan(plan: RepeatPlan): Promise<void>;
+  patchRepeatPlan(uid: string, patch: Partial<RepeatPlan>): Promise<void>;
+  deleteRepeatPlan(uid: string): Promise<void>;
+  listActiveRepeatPlans(): Promise<RepeatPlan[]>;
   setRegistrationTerms(uid: string, version: string, acceptedAt: string): Promise<void>;
   /**
    * Appends to the permanent acceptance history. Never updates or deletes. With an `id`,
@@ -117,6 +124,15 @@ export interface CreatePaymentIntentInput {
   metadata: Record<string, string>;
 }
 
+export interface OffSessionChargeInput {
+  amountCents: number;
+  currency: string;
+  customerId: string;
+  paymentMethodId: string;
+  description: string;
+  metadata: Record<string, string>;
+}
+
 export interface GatewayPaymentIntent {
   id: string;
   clientSecret: string | null;
@@ -156,7 +172,18 @@ export interface PaymentGateway {
     input: { paymentIntentId: string; amountCents: number; metadata: Record<string, string> },
     idempotencyKey: string,
   ): Promise<{ id: string; status: string; amount: number }>;
-  createSetupIntent(customerId: string, metadata: Record<string, string>, idempotencyKey: string): Promise<{ id: string; clientSecret: string }>;
+  createSetupIntent(
+    customerId: string,
+    metadata: Record<string, string>,
+    idempotencyKey: string,
+    usage?: "on_session" | "off_session",
+  ): Promise<{ id: string; clientSecret: string }>;
+  retrieveSetupIntent(id: string): Promise<{ id: string; status: string; customerId: string | null; paymentMethodId: string | null; usage: string; metadata: Record<string, string> }>;
+  /**
+   * Charges a saved card without the customer present (repeat pickups). Card declines and
+   * cards that need the customer to authenticate come back as status "failed", not thrown.
+   */
+  chargeSavedCard(input: OffSessionChargeInput, idempotencyKey: string): Promise<{ id: string | null; status: "succeeded" | "processing" | "failed"; message?: string }>;
   retrievePaymentMethod(id: string): Promise<GatewayPaymentMethod>;
   /** Saved cards the customer agreed to keep; with `all`, every card attached to the customer. */
   listCardPaymentMethods(customerId: string, opts?: { all?: boolean }): Promise<GatewayPaymentMethod[]>;
@@ -168,7 +195,7 @@ export interface PaymentGateway {
 export interface TermsAcceptance {
   uid: string;
   /** "terms_and_conditions" at sign-up; "service_terms" (service, cancellation and refund policy) at checkout. */
-  documentType: "terms_and_conditions" | "service_terms" | "privacy_policy";
+  documentType: "terms_and_conditions" | "service_terms" | "privacy_policy" | "repeat_pickups";
   documentVersion: string;
   acceptedAt: string;
   /** The booking, for checkout acceptances. */

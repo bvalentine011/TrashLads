@@ -48,3 +48,9 @@ export function useClosedNights(): Record<string, string> {
   const { data } = useData();
   return useLive<Record<string, string>>((cb) => data.watchClosedNights(cb), [data]) ?? {};
 }
+
+/** Owner feature switches; everything off until loaded. */
+export function useFeatures(): import("./types").Features {
+  const { data } = useData();
+  return useLive<import("./types").Features>((cb) => data.watchFeatures(cb), [data]) ?? { repeatPickups: false };
+}

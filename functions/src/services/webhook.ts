@@ -61,8 +61,10 @@ async function dispatch(ctx: Ctx, event: WebhookEvent): Promise<boolean> {
       await onDispute(ctx, event.object);
       return true;
     case "setup_intent.succeeded":
-      if (typeof event.object.payment_method === "string") {
-        // A SetupIntent is only ever created after the resident consents to saving the card.
+      // Repeat-pickup cards stay off the checkout's saved-card list, so removing a saved card
+      // there can't break someone's repeat pickups.
+      if (typeof event.object.payment_method === "string" && event.object.metadata?.purpose !== "repeat") {
+        // Otherwise a SetupIntent is only ever created after the resident consents to saving the card.
         await ctx.gateway.allowRedisplay(event.object.payment_method);
       }
       return true;
@@ -84,7 +86,8 @@ async function bookingForIntent(ctx: Ctx, metadataBookingId: string | undefined,
  * checking it is succeeded, for this booking's customer, in the right currency,
  * and for exactly the server-computed amount.
  */
-async function onPaymentSucceeded(ctx: Ctx, paymentIntentId: string): Promise<void> {
+/** Exported so repeat pickups can confirm right after charging, without waiting for the webhook. */
+export async function onPaymentSucceeded(ctx: Ctx, paymentIntentId: string): Promise<void> {
   const nowIso = ctx.now().toISOString();
   const pi = await ctx.gateway.retrievePaymentIntent(paymentIntentId);
   const booking = await bookingForIntent(ctx, pi.metadata.bookingId, pi.id);

@@ -3,9 +3,9 @@ import { Link } from "react-router-dom";
 import { PickupPhoto } from "../components/PickupPhoto";
 import { compressPhoto } from "../data/photo";
 import { Dialog, Load, Plate, shortRef, StatusBadge } from "../components/ui";
-import { useClosedNights, useData, useLive } from "../data/DataContext";
+import { useClosedNights, useData, useFeatures, useLive } from "../data/DataContext";
 import { addDays, clock, closedReason, easternNow, formatDate, loadLabel, money, SCHEDULE, weekday } from "../data/rules";
-import type { Booking, BookingStatus, Property, RefundRequest } from "../data/types";
+import type { Booking, BookingStatus, Property, RefundRequest, RepeatPlan } from "../data/types";
 import type { PushStatus } from "../data/push";
 import { PUSH_HELP } from "./Account";
 
@@ -218,6 +218,7 @@ export function Owner() {
 
       <NearbyButton properties={properties.filter((p) => p.enabled && !p.deleted)} />
       <OwnerPhoneAlerts />
+      <RepeatSwitch />
 
       <StopDialog booking={open} propertyName={open ? propName(open.propertyId) : ""} onClose={() => setOpen(null)} />
       <MissedDialog booking={missing} onClose={() => setMissing(null)} />
@@ -273,6 +274,7 @@ function DayRoute({ list, propName, busyId, onOpen, onComplete, onMissed, onUndo
                               <button className="btn-reset" style={{ textAlign: "left", flex: 1, minWidth: 0 }} onClick={() => onOpen(b)}>
                                 <span className="row" style={{ gap: ".5rem" }}>
                                   <StatusBadge status={b.status} />
+                                  {b.repeatPlanId && <span className="badge repeat">Repeat</span>}
                                   {b.locationUnverified && <span className="badge pending_review">Check unit</span>}
                                   {b.refundState !== "none" && <span className="badge">{b.refundState === "full" ? "Refunded" : "Part refunded"}</span>}
                                 </span>
@@ -608,6 +610,46 @@ function OwnerPhoneAlerts() {
         )}
       </div>
       {error && <p className="alert" role="alert" style={{ marginTop: ".6rem" }}>{error}</p>}
+    </section>
+  );
+}
+
+/** Owner switch for repeat pickups. Off at launch; turning it on lets customers set them up. */
+function RepeatSwitch() {
+  const { data } = useData();
+  const features = useFeatures();
+  const plans = useLive<RepeatPlan[]>((cb) => data.watchRepeatPlans(cb), [data]) ?? [];
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const active = plans.filter((p) => p.status === "active").length;
+  const paused = plans.length - active;
+  return (
+    <section className="card pad" aria-labelledby="repeat-switch-h">
+      <ul className="toggles">
+        <li>
+          <label className="toggle-row">
+            <span className="toggle-text">
+              <strong id="repeat-switch-h">Repeat pickups</strong>
+              <span className="muted small">
+                {features.repeatPickups
+                  ? "On. Customers can choose nights every week; we book and charge them at noon the day before."
+                  : "Off. Turn on to let customers set up the same nights every week."}
+                {plans.length > 0 && ` ${active} active${paused ? `, ${paused} paused` : ""}.`}
+                {!features.repeatPickups && active > 0 && " Nothing is booked or charged while this is off."}
+              </span>
+            </span>
+            <input
+              type="checkbox" role="switch" className="switch" checked={features.repeatPickups} disabled={busy}
+              onChange={async (e) => {
+                setBusy(true);
+                setError(null);
+                try { await data.ownerSetFeature("repeatPickups", e.target.checked); } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
+              }}
+            />
+          </label>
+        </li>
+      </ul>
+      {error && <p role="alert" className="err">{error}</p>}
     </section>
   );
 }

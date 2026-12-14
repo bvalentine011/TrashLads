@@ -76,6 +76,12 @@ export const api = {
   startSaveCard: call<{ consentVersion: string }, { clientSecret: string }>("startSaveCard"),
   listMyCards: call<Record<string, never>, SavedCard[]>("listMyCards"),
   removeMyCard: call<{ paymentMethodId: string }, { removed: boolean }>("removeMyCard"),
+  repeatStartSetup: call<Record<string, never>, { clientSecret: string }>("repeatStartSetup"),
+  repeatSave: call<import("../data/types").RepeatPlanInput, unknown>("repeatSave"),
+  repeatPause: call<Record<string, never>, unknown>("repeatPause"),
+  repeatResume: call<Record<string, never>, unknown>("repeatResume"),
+  repeatStop: call<Record<string, never>, unknown>("repeatStop"),
+  repeatSkip: call<{ date: string; skip: boolean }, { skipDates: string[] }>("repeatSkip"),
   ownerReviewRefund: call<{ refundRequestId: string; decision: "approve" | "deny"; amountCents?: number; note?: string }, unknown>("ownerReviewRefund"),
   ownerIssueRefund: call<{ bookingId: string; amountCents?: number; reason: string }, unknown>("ownerIssueRefund"),
 };

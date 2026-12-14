@@ -69,6 +69,29 @@ export const TERMS = {
     "I can remove it at any time from my account. Trash Lad will only charge it when I book.",
 } as const;
 
+/**
+ * Repeat pickups: booked and charged automatically around noon the day before each pickup night.
+ * The authorization is its own consent, separate from the Terms, so turning the feature on doesn't
+ * make everyone re-accept the Terms. {price} is replaced with the per-pickup price.
+ * Flagged for lawyer review. Change the version whenever the text changes (web/src/data/repeat.ts too).
+ */
+export const REPEAT = {
+  consentVersion: "2026-12-14",
+  consentText:
+    "I authorize Trash Lads to book my repeat pickups and charge this card around noon the day before " +
+    "each pickup night ({price} per pickup at today's prices). I'll get an email for each charge. " +
+    "I can skip a night before noon the day before, cancel a booked pickup free before 5 PM on the pickup day, " +
+    "or stop repeat pickups at any time from My Pickups. If prices change, I'll be told before the new price applies.",
+  /** Minutes after midnight Eastern: the daily run, and the cutoff for skipping tomorrow. */
+  runMinutes: 12 * 60,
+  /** Declined charges in a row before the plan pauses itself. */
+  maxConsecutiveFailures: 2,
+} as const;
+
+export function repeatConsentText(priceCents: number): string {
+  return REPEAT.consentText.replace("{price}", `$${(priceCents / 100).toFixed(2)}`);
+}
+
 export const PAYMENTS = {
   /** Unpaid bookings hold capacity for this long before they are released. */
   holdMinutes: 30,

@@ -1,5 +1,5 @@
-import type { CreatePaymentIntentInput, GatewayPaymentIntent, GatewayPaymentMethod, PaymentGateway, PickupPhoto, Store, TermsAcceptance } from "../src/domain/ports";
-import { ACTIVE_STATUSES, type AuditEntry, type DiscountCode, type Booking, type BookingStatus, type Property, type RefundRequest, type Review, type UserRecord } from "../src/domain/types";
+import type { CreatePaymentIntentInput, GatewayPaymentIntent, GatewayPaymentMethod, OffSessionChargeInput, PaymentGateway, PickupPhoto, Store, TermsAcceptance } from "../src/domain/ports";
+import { ACTIVE_STATUSES, type AuditEntry, type DiscountCode, type Booking, type BookingStatus, type Property, type RefundRequest, type RepeatPlan, type Review, type UserRecord } from "../src/domain/types";
 import { AppError } from "../src/domain/errors";
 import type { Caller, Ctx } from "../src/services/context";
 import { TERMS } from "../src/config";
@@ -26,6 +26,17 @@ export class MemoryStore implements Store {
   }
 
   closedNights: Record<string, string> = {};
+  repeatOn = true;
+  repeatPlans = new Map<string, RepeatPlan>();
+  async repeatPickupsEnabled() { return this.repeatOn; }
+  async getRepeatPlan(uid: string) { return clone(this.repeatPlans.get(uid) ?? null); }
+  async putRepeatPlan(p: RepeatPlan) { this.repeatPlans.set(p.uid, clone(p)); }
+  async patchRepeatPlan(uid: string, patch: Partial<RepeatPlan>) {
+    const p = this.repeatPlans.get(uid);
+    if (p) this.repeatPlans.set(uid, { ...p, ...clone(patch) });
+  }
+  async deleteRepeatPlan(uid: string) { this.repeatPlans.delete(uid); }
+  async listActiveRepeatPlans() { return [...this.repeatPlans.values()].filter((p) => p.status === "active").map(clone); }
   async ownerClosedNights() { return { ...this.closedNights }; }
   async getUser(uid: string) { return clone(this.users.get(uid) ?? null); }
   async recordTermsAcceptance(rec: TermsAcceptance, id?: string) {
@@ -252,8 +263,41 @@ export class FakeGateway implements PaymentGateway {
       return { id: r.id, status: "pending", amount: r.amount };
     });
   }
-  async createSetupIntent(_c: string, _m: Record<string, string>, key: string) {
-    return this.once(key, () => ({ id: `seti_${++this.seq}`, clientSecret: `seti_${this.seq}_secret` }));
+  setupIntents = new Map<string, { id: string; status: string; customerId: string | null; paymentMethodId: string | null; usage: string; metadata: Record<string, string> }>();
+  async createSetupIntent(c: string, m: Record<string, string>, key: string, usage: "on_session" | "off_session" = "on_session") {
+    return this.once(key, () => {
+      const id = `seti_${++this.seq}`;
+      this.setupIntents.set(id, { id, status: "requires_payment_method", customerId: c, paymentMethodId: null, usage, metadata: m });
+      return { id, clientSecret: `${id}_secret` };
+    });
+  }
+  async retrieveSetupIntent(id: string) {
+    const si = this.setupIntents.get(id);
+    if (!si) throw new Error("No such setup_intent");
+    return clone(si);
+  }
+  /** Test helper: the customer finished entering a card for this SetupIntent. */
+  completeSetup(id: string, pm: GatewayPaymentMethod) {
+    const si = this.setupIntents.get(id)!;
+    this.methods.set(pm.id, { ...pm, customerId: si.customerId, allowRedisplay: false });
+    Object.assign(si, { status: "succeeded", paymentMethodId: pm.id });
+  }
+  /** Cards (by id) that the bank will decline off-session. */
+  declineCards = new Set<string>();
+  offSessionCharges: { key: string; input: OffSessionChargeInput }[] = [];
+  async chargeSavedCard(input: OffSessionChargeInput, key: string) {
+    return this.once(key, () => {
+      this.offSessionCharges.push({ key, input });
+      const id = `pi_${++this.seq}`;
+      const declined = this.declineCards.has(input.paymentMethodId);
+      this.intents.set(id, {
+        id, clientSecret: null, status: declined ? "requires_payment_method" : "succeeded", amount: input.amountCents,
+        amountReceived: declined ? 0 : input.amountCents, currency: input.currency, customerId: input.customerId, livemode: this.livemode,
+        metadata: input.metadata, paymentMethodId: input.paymentMethodId, latestChargeId: declined ? null : `ch_${id}`,
+        setupFutureUsage: false, createParams: input as unknown as CreatePaymentIntentInput,
+      });
+      return declined ? { id, status: "failed" as const, message: "Your card was declined." } : { id, status: "succeeded" as const };
+    });
   }
   async retrievePaymentMethod(id: string) {
     const m = this.methods.get(id);

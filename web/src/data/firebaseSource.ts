@@ -11,7 +11,7 @@ import { checkCommunity, deleteBlockedMessage, slugFor, UPCOMING_STATUSES } from
 import { easternNow } from "./rules";
 import { buildCustomerList } from "./customers";
 import { pushStatus, turnOffPush, turnOnPush } from "./push";
-import type { DiscountCode, Review } from "./types";
+import type { DiscountCode, RepeatPlan, Review } from "./types";
 import type { DataSource, NearbyResult, PropertyInput, SignUpInput } from "./source";
 import type { Booking, BookingStatus, NightTotals, Property, RefundRequest, SupportCategory, SupportRequest, SupportStatus } from "./types";
 
@@ -199,6 +199,31 @@ export function createFirebaseSource(): DataSource {
       }
       throw new Error("Couldn't add that community. Try a slightly different name.");
     },
+
+    watchFeatures(cb) {
+      return onSnapshot(
+        doc(db, "settings", "features"),
+        (s) => cb({ repeatPickups: s.get("repeatPickups") === true }),
+        () => cb({ repeatPickups: false }),
+      );
+    },
+    async ownerSetFeature(name, on) {
+      await setDoc(doc(db, "settings", "features"), { [name]: on, updatedAt: new Date().toISOString() }, { merge: true });
+    },
+    watchMyRepeatPlan(cb) {
+      const uid = auth.currentUser?.uid;
+      if (!uid) { cb(null); return () => {}; }
+      return onSnapshot(doc(db, "repeatPlans", uid), (s) => cb(s.exists() ? (s.data() as RepeatPlan) : null), () => cb(null));
+    },
+    watchRepeatPlans(cb) {
+      return onSnapshot(collection(db, "repeatPlans"), (q) => cb(q.docs.map((d) => d.data() as RepeatPlan)), () => cb([]));
+    },
+    async repeatStartSetup() { return call<{ clientSecret: string }>("repeatStartSetup", {}); },
+    async repeatSave(input) { await call("repeatSave", input); },
+    async repeatPause() { await call("repeatPause", {}); },
+    async repeatResume() { await call("repeatResume", {}); },
+    async repeatStop() { await call("repeatStop", {}); },
+    async repeatSkip(date, skip) { await call("repeatSkip", { date, skip }); },
 
     watchClosedNights(cb) {
       return onSnapshot(

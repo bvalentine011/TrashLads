@@ -18,7 +18,8 @@ import { twilioSender } from "./adapters/twilio";
 import { announceNearby, type NearbyDeps } from "./services/nearby";
 import { alertCustomerPickupChange } from "./services/customerAlerts";
 import { alertOwnerNewBooking } from "./services/ownerAlerts";
-import { sendConfirmationIfNewlyConfirmed, sendPickedUpIfNewlyCompleted, sendPickupMovedIfMoved, sendRefundIfRefunded, sendWelcome, type EmailDeps } from "./services/emails";
+import { sendConfirmationIfNewlyConfirmed, sendPickedUpIfNewlyCompleted, sendPickupMovedIfMoved, sendRefundIfRefunded, sendRepeatDeclined, sendWelcome, type EmailDeps } from "./services/emails";
+import { pauseRepeatPlan, resumeRepeatPlan, runRepeatPickups, saveRepeatPlan, setRepeatSkip, startRepeatSetup, stopRepeatPlan } from "./services/repeat";
 import type { Booking, DiscountCode } from "./domain/types";
 import { ROLES } from "./config";
 import { AppError } from "./domain/errors";
@@ -104,6 +105,13 @@ export const acceptTerms = callable((ctx, caller, data) => acceptRegistrationTer
 export const deleteMyAccount = callable((ctx, caller, data) => deleteAccount(ctx, caller, data));
 export const getCheckoutSetup = callable((ctx, caller) => preparePaymentElement(ctx, caller));
 export const startBookingPayment = callable((ctx, caller, data) => createBookingPayment(ctx, caller, data));
+// Repeat pickups (off until the owner turns them on in the app).
+export const repeatStartSetup = callable((ctx, caller) => startRepeatSetup(ctx, caller));
+export const repeatSave = callable((ctx, caller, data) => saveRepeatPlan(ctx, caller, data));
+export const repeatPause = callable((ctx, caller) => pauseRepeatPlan(ctx, caller));
+export const repeatResume = callable((ctx, caller) => resumeRepeatPlan(ctx, caller));
+export const repeatStop = callable((ctx, caller) => stopRepeatPlan(ctx, caller));
+export const repeatSkip = callable((ctx, caller, data) => setRepeatSkip(ctx, caller, data));
 export const cancelMyBooking = callable((ctx, caller, data) => cancelBooking(ctx, caller, data.bookingId));
 export const previewDiscountCode = callable((ctx, caller, data) => previewDiscount(ctx, caller, data));
 export const rescheduleMyPickup = callable((ctx, caller, data) => rescheduleMyBooking(ctx, caller, data));
@@ -146,6 +154,25 @@ export const stripeWebhook = onRequest({ region, secrets, invoker }, async (req,
     res.status(500).send("Retry");
   }
 });
+
+/** Books and charges tomorrow's repeat pickups at noon Eastern. Does nothing while the feature is off. */
+export const bookRepeatPickups = onSchedule({ region, secrets, schedule: "every day 12:00", timeZone: "America/New_York", timeoutSeconds: 540 }, async () => {
+  const summary = await runRepeatPickups(context().ctx);
+  if (summary.date) logger.info("repeat pickups", { ...summary });
+});
+
+/** "Card declined" email when a repeat pickup's automatic charge fails. */
+export const repeatDeclinedEmail = onDocumentUpdated(
+  { document: "bookings/{bookingId}", region, secrets: [RESEND_API_KEY] },
+  async (event) => {
+    const before = event.data?.before.data() as Booking | undefined;
+    const after = event.data?.after.data() as Booking | undefined;
+    if (!after?.repeatPlanId || after.status !== "payment_failed" || before?.status === "payment_failed") return;
+    const plan = await db.collection("repeatPlans").doc(after.uid).get();
+    const outcome = await sendRepeatDeclined(emailDeps(), before, { ...after, id: event.params.bookingId }, plan.get("card") ?? undefined);
+    logger.info("repeat declined email", { bookingId: event.params.bookingId, outcome });
+  },
+);
 
 /** Releases capacity held by checkouts that were never paid. */
 export const releaseUnpaidHolds = onSchedule({ region, secrets, schedule: "every 5 minutes", timeZone: "America/New_York" }, async () => {

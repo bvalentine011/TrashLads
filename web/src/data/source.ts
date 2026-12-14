@@ -94,6 +94,21 @@ export interface DataSource {
   ownerSetClosedNight(date: string, reason: string | null): Promise<void>;
   /** Removes a community from the owner's list and the booking page. Refused while it has upcoming pickups. */
   ownerDeleteProperty(id: string): Promise<void>;
+
+  // Repeat pickups
+  /** Owner switches (settings/features). Anyone can read them. */
+  watchFeatures(cb: (f: import("./types").Features) => void): Unsubscribe;
+  ownerSetFeature(name: keyof import("./types").Features, on: boolean): Promise<void>;
+  watchMyRepeatPlan(cb: (p: import("./types").RepeatPlan | null) => void): Unsubscribe;
+  /** Owner: every customer's repeat pickups (for the Repeat tag on the route). */
+  watchRepeatPlans(cb: (p: import("./types").RepeatPlan[]) => void): Unsubscribe;
+  /** Starts collecting a card for repeat pickups. "demo" in demo mode (no Stripe). */
+  repeatStartSetup(): Promise<{ clientSecret: string }>;
+  repeatSave(input: import("./types").RepeatPlanInput): Promise<void>;
+  repeatPause(): Promise<void>;
+  repeatResume(): Promise<void>;
+  repeatStop(): Promise<void>;
+  repeatSkip(date: string, skip: boolean): Promise<void>;
   ownerUpdateSupport(id: string, status: SupportStatus, note?: string): Promise<void>;
   getBooking(id: string): Promise<Booking | null>;
 

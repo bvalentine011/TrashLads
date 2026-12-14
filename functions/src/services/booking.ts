@@ -64,27 +64,29 @@ function digits(v: string): string {
   return v.replace(/\D/g, "");
 }
 
-/** Everything the client sent is re-checked here; nothing it computed is trusted. */
-export function validateRequest(req: unknown, now: Date): CreateBookingPaymentRequest {
-  if (!req || typeof req !== "object") throw new AppError("invalid-argument", "Missing booking details.");
-  const r = req as Record<string, unknown>;
-  const bad = (msg: string, reason?: string) => new AppError("invalid-argument", msg, reason);
+export interface StopDetails {
+  propertyId: string;
+  buildingLabel?: string;
+  unitLabel: string;
+  bagCount: number;
+  boxes: boolean;
+  instructions?: string;
+  contact: { name: string; phone: string; email?: string };
+}
 
-  const clientRequestId = str(r.clientRequestId, 64);
-  if (!clientRequestId || !/^[A-Za-z0-9_-]{8,64}$/.test(clientRequestId)) throw bad("Missing request id.");
+/** Where, what and who for a pickup (no date). Shared by checkout and repeat pickups. */
+export function validateStop(r: Record<string, unknown>): StopDetails {
+  const bad = (msg: string, reason?: string) => new AppError("invalid-argument", msg, reason);
   const propertyId = str(r.propertyId, 64);
   if (!propertyId) throw bad("Choose your apartment community.");
   const buildingLabel = str(r.buildingLabel ?? "", 40);
   if (buildingLabel === null) throw bad("Keep the building under 40 characters.");
   const unitLabel = str(r.unitLabel, 16);
   if (!unitLabel || !UNIT_RE.test(unitLabel)) throw bad("Use letters, numbers or a dash for your unit (e.g. 204 or 12-B).");
-  const problem = serviceDateProblem(r.serviceDate, now);
-  if (problem) throw bad(DATE_MESSAGES[problem], `date-${problem}`);
   if (r.boxes !== undefined && typeof r.boxes !== "boolean") throw new AppError("invalid-argument", "Say whether you're adding boxes.");
   priceFor(r.bagCount as number, undefined, r.boxes === true); // throws unless 1-3 bags, or 0-3 bags with boxes
   const instructions = str(r.instructions ?? "", 280);
   if (instructions === null) throw bad("Keep pickup instructions under 280 characters.");
-
   const c = (r.contact ?? {}) as Record<string, unknown>;
   const name = str(c.name, 80);
   if (!name || name.length < 2) throw bad("Enter your name.");
@@ -93,6 +95,28 @@ export function validateRequest(req: unknown, now: Date): CreateBookingPaymentRe
   if (phone.length !== 10) throw bad("Enter a 10-digit US phone number.");
   const email = str(c.email ?? "", 254);
   if (email === null || (email && !EMAIL_RE.test(email))) throw bad("Enter a valid email or leave it blank.");
+  return {
+    propertyId,
+    buildingLabel: buildingLabel || undefined,
+    unitLabel: unitLabel.toUpperCase(),
+    bagCount: r.bagCount as number,
+    boxes: r.boxes === true,
+    instructions: instructions || undefined,
+    contact: { name, phone, email: email || undefined },
+  };
+}
+
+/** Everything the client sent is re-checked here; nothing it computed is trusted. */
+export function validateRequest(req: unknown, now: Date): CreateBookingPaymentRequest {
+  if (!req || typeof req !== "object") throw new AppError("invalid-argument", "Missing booking details.");
+  const r = req as Record<string, unknown>;
+  const bad = (msg: string, reason?: string) => new AppError("invalid-argument", msg, reason);
+
+  const clientRequestId = str(r.clientRequestId, 64);
+  if (!clientRequestId || !/^[A-Za-z0-9_-]{8,64}$/.test(clientRequestId)) throw bad("Missing request id.");
+  const problem = serviceDateProblem(r.serviceDate, now);
+  if (problem) throw bad(DATE_MESSAGES[problem], `date-${problem}`);
+  const stop = validateStop(r);
 
   if (r.acceptedServiceTermsVersion !== TERMS.serviceTermsVersion) {
     throw new AppError("failed-precondition", "Agree to the service terms, cancellation policy, and refund policy to continue.", "service-terms-required");
@@ -106,14 +130,8 @@ export function validateRequest(req: unknown, now: Date): CreateBookingPaymentRe
 
   return {
     clientRequestId,
-    propertyId,
-    buildingLabel: buildingLabel || undefined,
-    unitLabel: unitLabel.toUpperCase(),
+    ...stop,
     serviceDate: r.serviceDate as string,
-    bagCount: r.bagCount as number,
-    boxes: r.boxes === true,
-    instructions: instructions || undefined,
-    contact: { name, phone, email: email || undefined },
     acceptedServiceTermsVersion: r.acceptedServiceTermsVersion as string,
     acceptedPlacementPolicy: true,
     saveCardConsentVersion: r.saveCardConsentVersion as string | undefined,
@@ -126,7 +144,7 @@ export function assertPropertyServed(p: Property | null): asserts p is Property 
   }
 }
 
-function isKnownLocation(p: Property, building: string | undefined, unit: string): boolean {
+export function isKnownLocation(p: Property, building: string | undefined, unit: string): boolean {
   if (!p.buildings?.length) return false;
   const b = p.buildings.find((x) => x.label.toLowerCase() === (building ?? "").toLowerCase());
   if (!b) return false;
