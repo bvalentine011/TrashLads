@@ -4,6 +4,11 @@ name: Create welcome discount
 
 on:
   workflow_dispatch:
+    inputs:
+      remove_use_limit:
+        description: "Remove the WELCOME30 total-use limit (it stays one per customer via First pickup only)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -26,3 +31,8 @@ jobs:
         run: |
           export GOOGLE_CLOUD_PROJECT="$(jq -r .projects.default .firebaserc)"
           node functions/scripts/seed-welcome-discount.cjs
+      - name: Remove the total-use limit
+        if: ${{ inputs.remove_use_limit }}
+        run: |
+          export GOOGLE_CLOUD_PROJECT="$(jq -r .projects.default .firebaserc)"
+          node functions/scripts/clear-welcome-limit.cjs

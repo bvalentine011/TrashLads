@@ -163,7 +163,7 @@ function EditDiscount({ value, isNew, onClose, onSaved }: { value: DiscountCode 
           </label>
           <div className="row">
             <div className="field" style={{ flex: "1 1 8rem", margin: 0 }}>
-              <label htmlFor="dc-max">Total uses (optional)</label>
+              <label htmlFor="dc-max">Total uses, all customers combined (optional)</label>
               <input id="dc-max" className="input" type="number" inputMode="numeric" min={1} value={d.maxRedemptions ?? ""} onChange={(e) => setD({ ...d, maxRedemptions: e.target.value ? Number(e.target.value) : undefined })} />
             </div>
             <div className="field" style={{ flex: "1 1 9rem", margin: 0 }}>
