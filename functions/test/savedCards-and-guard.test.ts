@@ -48,10 +48,14 @@ describe("saved cards", () => {
     const { ctx, resident } = setup();
     const res = await preparePaymentElement(ctx, resident);
     expect(res.customerSessionClientSecret).toMatch(/^cuss_secret_cus_/);
-    expect(res.prices.map((p) => [p.bagCount, p.boxes ?? false, p.totalCents])).toEqual([
+    expect(res.prices.filter((p) => !p.moveOut).map((p) => [p.bagCount, p.boxes ?? false, p.totalCents])).toEqual([
       [1, false, 800], [2, false, 1100], [3, false, 1400],
       [0, true, 800], [1, true, 1100], [2, true, 1400], [3, true, 1700],
     ]);
+    // Move-out cleanouts: 4-10 bags, with or without boxes.
+    const moveOuts = res.prices.filter((p) => p.moveOut);
+    expect(moveOuts).toHaveLength(14);
+    expect(moveOuts.find((p) => p.bagCount === 10 && !p.boxes)?.totalCents).toBe(3500);
     expect(res.savedCardConsent.version).toBe(TERMS.savedCardConsentVersion);
   });
 });
