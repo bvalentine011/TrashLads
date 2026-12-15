@@ -107,6 +107,7 @@ export function Owner() {
         </div>
         <div className="week-nav" role="group" aria-label="Choose a week">
           <Link to="/owner/closed" className="btn btn-outline btn-sm">Closed nights</Link>
+          <Link to="/owner/reports" className="btn btn-outline btn-sm">Reports</Link>
           <button className="btn btn-outline btn-sm" aria-label="Previous week" onClick={() => setMonday(addDays(monday, -7))}>‹</button>
           {monday !== current && <button className="btn btn-outline btn-sm" onClick={() => setMonday(current)}>This week</button>}
           <button className="btn btn-outline btn-sm" aria-label="Next week" onClick={() => setMonday(addDays(monday, 7))}>›</button>
@@ -275,6 +276,7 @@ function DayRoute({ list, propName, busyId, onOpen, onComplete, onMissed, onUndo
                                 <span className="row" style={{ gap: ".5rem" }}>
                                   <StatusBadge status={b.status} />
                                   {b.repeatPlanId && <span className="badge repeat">Repeat</span>}
+                                  {b.moveOut && <span className="badge moveout-tag">Move-out</span>}
                                   {b.locationUnverified && <span className="badge pending_review">Check unit</span>}
                                   {b.refundState !== "none" && <span className="badge">{b.refundState === "full" ? "Refunded" : "Part refunded"}</span>}
                                 </span>
@@ -357,7 +359,7 @@ function StopDialog({ booking, propertyName, onClose }: { booking: Booking | nul
       <dl className="facts" style={{ marginTop: 0, paddingTop: 0, borderTop: 0 }}>
         <div><dt>Pickup night</dt><dd>{formatDate(booking.serviceDate)}, {clock(SCHEDULE.windowStartMinutes)}–{clock(SCHEDULE.windowEndMinutes)}</dd></div>
         <div><dt>Where</dt><dd>{propertyName}, {booking.buildingLabel || "no building"}{booking.locationUnverified ? " (not on the community's unit list)" : ""}</dd></div>
-        <div><dt>Picking up</dt><dd>{loadLabel(booking.bagCount, booking.boxes, true)}</dd></div>
+        <div><dt>Picking up</dt><dd>{loadLabel(booking.bagCount, booking.boxes, true, booking.moveOut)}</dd></div>
         <div><dt>Resident</dt><dd>{booking.contact.name}, <a href={`tel:${booking.contact.phone}`}>{booking.contact.phone}</a></dd></div>
         {booking.instructions && <div><dt>Instructions</dt><dd>{booking.instructions}</dd></div>}
         {booking.ownerNote && <div><dt>Note</dt><dd>{booking.ownerNote}</dd></div>}

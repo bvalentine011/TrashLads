@@ -4,6 +4,7 @@ import { checkCommunity, deleteBlockedMessage, slugFor, UPCOMING_STATUSES } from
 import { buildCustomerList } from "./customers";
 import type { Booking, BookingDraft, DiscountCode, BookingStatus, Features, NightTotals, Property, RefundRequest, RepeatPlan, Review, SessionUser, SupportRequest, Unsubscribe } from "./types";
 import { firstChangeableDate, REPEAT, repeatConsentText } from "./repeat";
+import { buildPropertyReport } from "./propertyReport";
 
 /**
  * In-memory stand-in for Firebase, for `npm run dev:demo`. Same rules as the
@@ -83,6 +84,7 @@ export function createDemoSource(): DataSource {
   const closedNights: Record<string, string> = {};
   const features: Features = { repeatPickups: false };
   const repeatPlans = new Map<string, RepeatPlan>();
+  const demoContacts = new Map<string, { name?: string; email?: string; sent?: Record<string, string> }>();
   let demoPush = false;
   const demoDiscounts = new Map<string, DiscountCode>([
     ["WELCOME30", { code: "WELCOME30", description: "30% off your first pickup", percentOff: 30, newCustomersOnly: true, active: true, redemptions: 0 }],
@@ -282,10 +284,10 @@ export function createDemoSource(): DataSource {
       return watch(() => [...support.values()].filter((r) => r.uid === session?.uid).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), cb);
     },
 
-    async previewDiscount(code, bagCount, boxes) {
+    async previewDiscount(code, bagCount, boxes, moveOut) {
       await wait();
       const d = demoCheckCode(code);
-      return { code: d.code, description: d.description, price: price(bagCount, d, !!boxes) };
+      return { code: d.code, description: d.description, price: { ...price(bagCount, d, !!boxes), ...(moveOut ? { moveOut: true } : {}) } };
     },
     async ownerListDiscounts() {
       owner();
@@ -305,11 +307,14 @@ export function createDemoSource(): DataSource {
       if (t.stops + 1 > CAPACITY.maxStopsPerNight || t.bags + draft.bagCount > CAPACITY.maxBagsPerNight) throw new Error("That night is full. Choose another night.");
       const dupe = [...bookings.values()].some((b) => b.uid === u.uid && b.serviceDate === draft.serviceDate && b.propertyId === draft.propertyId && b.unitLabel === draft.unitLabel.toUpperCase() && ["confirmed", "in_progress", "completed"].includes(b.status));
       if (dupe) throw new Error("You already have a pickup booked for this unit that night. Check My Pickups.");
+      if (draft.moveOut && [...bookings.values()].filter((x) => x.moveOut && x.serviceDate === draft.serviceDate && ["confirmed", "in_progress", "completed"].includes(x.status)).length >= 2) {
+        throw new Error("Move-out cleanouts are full that night. Choose another night.");
+      }
       const prop = PROPERTIES.find((p) => p.id === draft.propertyId);
       const known = prop?.buildings?.find((x) => x.label === draft.buildingLabel)?.units?.includes(draft.unitLabel.toUpperCase()) ?? false;
       const b: Booking = {
         id: `bk_${Math.random().toString(36).slice(2, 10)}`, uid: u.uid, propertyId: draft.propertyId, buildingLabel: draft.buildingLabel ?? "", unitLabel: draft.unitLabel.toUpperCase(),
-        locationUnverified: !known, serviceDate: draft.serviceDate, bagCount: draft.bagCount, instructions: draft.instructions, contact: draft.contact, price: price(draft.bagCount, disc, !!draft.boxes), boxes: !!draft.boxes,
+        locationUnverified: !known, serviceDate: draft.serviceDate, bagCount: draft.bagCount, instructions: draft.instructions, contact: draft.contact, price: price(draft.bagCount, disc, !!draft.boxes), boxes: !!draft.boxes, ...(draft.moveOut ? { moveOut: true } : {}),
         status: "confirmed", paidAt: new Date().toISOString(), amountRefundedCents: 0, refundState: "none", createdAt: new Date().toISOString(),
       };
       if (disc) disc.redemptions = (disc.redemptions ?? 0) + 1;
@@ -465,6 +470,34 @@ export function createDemoSource(): DataSource {
       PROPERTIES.push({ id, name: p.name.trim(), address: (p.address ?? "").trim(), placementStartMinutes: p.placementStartMinutes, enabled: p.enabled, approved: true, buildings: [] });
       return id;
     },
+    async ownerGetPropertyContact(id) {
+      owner();
+      return structuredClone(demoContacts.get(id) ?? null);
+    },
+    async ownerSavePropertyContact(id, c) {
+      owner();
+      await wait();
+      const email = (c.email ?? "").trim();
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Enter a valid email for the property manager.");
+      demoContacts.set(id, { ...demoContacts.get(id), name: (c.name ?? "").trim(), email });
+    },
+    async ownerPropertyReport(propertyId, month) {
+      owner();
+      await wait();
+      const p = PROPERTIES.find((x) => x.id === propertyId);
+      const c = demoContacts.get(propertyId);
+      return { report: buildPropertyReport(propertyId, p?.name ?? propertyId, month, [...bookings.values()]), contact: c ? { name: c.name, email: c.email } : null, lastSentAt: c?.sent?.[month] };
+    },
+    async ownerSendPropertyReport(propertyId, month) {
+      owner();
+      await wait();
+      const c = demoContacts.get(propertyId);
+      if (!c?.email) throw new Error("Add the property manager's email to this community first (Communities → Edit).");
+      const sentAt = new Date().toISOString();
+      demoContacts.set(propertyId, { ...c, sent: { ...(c.sent ?? {}), [month]: sentAt } });
+      return { sentTo: c.email, sentAt };
+    },
+
     watchFeatures(cb) {
       return watch(() => ({ ...features }), cb);
     },
@@ -540,6 +573,23 @@ export function createDemoSource(): DataSource {
       const set = new Set(p.skipDates);
       if (skip) set.add(date); else set.delete(date);
       p.skipDates = [...set].sort();
+      emit();
+    },
+
+    async repeatHold(from, to) {
+      const p = repeatPlans.get(me().uid);
+      if (!p) throw new Error("You don't have repeat pickups set up.");
+      if (to < from) throw new Error("The last night has to be on or after the first.");
+      if (from < firstChangeableDate()) throw new Error("Holds start after tomorrow's pickup is booked (noon). For tomorrow, cancel the pickup from My Pickups.");
+      await wait();
+      p.holds = [...(p.holds ?? []), { from, to }].sort((a, b) => a.from.localeCompare(b.from));
+      emit();
+    },
+    async repeatRemoveHold(from, to) {
+      const p = repeatPlans.get(me().uid);
+      if (!p) return;
+      await wait();
+      p.holds = (p.holds ?? []).filter((h) => !(h.from === from && h.to === to));
       emit();
     },
 

@@ -123,11 +123,16 @@ function EditDialog({ value, onClose, onSaved }: { value: PropertyInput | null; 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [manager, setManager] = useState({ name: "", email: "" });
   useEffect(() => {
     setF(value);
     setError(null);
     setConfirmDelete(false);
-  }, [value]);
+    setManager({ name: "", email: "" });
+    if (value?.id) {
+      data.ownerGetPropertyContact(value.id).then((c) => c && setManager({ name: c.name ?? "", email: c.email ?? "" })).catch(() => {});
+    }
+  }, [value, data]);
 
   async function remove() {
     if (!value?.id) return;
@@ -152,7 +157,10 @@ function EditDialog({ value, onClose, onSaved }: { value: PropertyInput | null; 
     setBusy(true);
     setError(null);
     try {
-      await data.ownerSaveProperty(f);
+      const id = await data.ownerSaveProperty(f);
+      if (manager.name.trim() || manager.email.trim() || f.id) {
+        await data.ownerSavePropertyContact(f.id ?? (id as string), manager);
+      }
       onSaved(f.id ? `Saved ${f.name.trim()}.` : `Added ${f.name.trim()}. It's on the booking page now.`);
     } catch (err) {
       setError((err as Error).message);
@@ -175,6 +183,20 @@ function EditDialog({ value, onClose, onSaved }: { value: PropertyInput | null; 
             <input id="c-addr" className="input" value={f.address ?? ""} maxLength={ADDRESS_MAX} autoComplete="street-address" placeholder="Street, city, state, ZIP" onChange={(e) => setF({ ...f, address: e.target.value })} />
             <p className="hint">Tap it on your Places list for directions.</p>
           </div>
+          <fieldset className="field manager-fields">
+            <legend>Property manager <span className="muted small">(optional, only you see this)</span></legend>
+            <div className="grid2">
+              <div className="field">
+                <label htmlFor="c-mname">Name</label>
+                <input id="c-mname" className="input" value={manager.name} maxLength={80} autoComplete="off" onChange={(e) => setManager({ ...manager, name: e.target.value })} />
+              </div>
+              <div className="field">
+                <label htmlFor="c-memail">Email</label>
+                <input id="c-memail" type="email" className="input" value={manager.email} maxLength={254} autoComplete="off" onChange={(e) => setManager({ ...manager, email: e.target.value })} />
+              </div>
+            </div>
+            <p className="hint">Monthly reports go here when you press Send in Reports.</p>
+          </fieldset>
           <div className="field">
             <label htmlFor="c-time">Bags out by</label>
             <select id="c-time" className="input" value={f.placementStartMinutes} onChange={(e) => setF({ ...f, placementStartMinutes: Number(e.target.value) })}>

@@ -5,7 +5,7 @@ import { Load, Plate, Timeline } from "./ui";
 
 /** The pickup summary used on Review & pay and on the confirmation screen. */
 export function PickupTicket({
-  heading, top, serviceDate, property, buildingLabel, unitLabel, bagCount, boxes, instructions, footer, actions,
+  heading, top, serviceDate, property, buildingLabel, unitLabel, bagCount, boxes, moveOut, instructions, footer, actions,
 }: {
   heading: ReactNode;
   top?: ReactNode;
@@ -16,6 +16,8 @@ export function PickupTicket({
   bagCount: number;
   /** Up to 10 flattened boxes. */
   boxes?: boolean;
+  /** Move-out cleanout (4-10 bags). */
+  moveOut?: boolean;
   instructions?: string;
   footer?: ReactNode;
   actions?: { date?: ReactNode; location?: ReactNode };
@@ -36,7 +38,7 @@ export function PickupTicket({
           <p style={{ fontWeight: 800, fontSize: "1.1rem" }}>{property?.name ?? ""}</p>
           <p className="muted">{buildingLabel || "No building"}</p>
           <p className="row" style={{ gap: ".5rem", marginTop: ".4rem", fontWeight: 600 }}>
-            <Load bags={bagCount} boxes={boxes} small /> {loadLabel(bagCount, boxes, true).replace(/^(\d) bag/, "$1 tied bag")}
+            <Load bags={bagCount} boxes={boxes} small /> {loadLabel(bagCount, boxes, true, moveOut).replace(/(\d+) bag/, "$1 tied bag")}
           </p>
           {actions?.location}
         </div>

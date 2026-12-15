@@ -19,6 +19,8 @@ export interface CreateBookingPaymentRequest {
   bagCount: number;
   /** Up to 10 flattened cardboard boxes. */
   boxes?: boolean;
+  /** Move-out cleanout: 4-10 tied bags. */
+  moveOut?: boolean;
   instructions?: string;
   contact: { name: string; phone: string; email?: string };
   /** Version of the service terms the resident ticked at checkout. */
@@ -36,8 +38,8 @@ export interface CreateBookingPaymentResult {
 }
 
 /** "2 bags", "1 bag + boxes", "boxes only" */
-export function loadLabel(bagCount: number, boxes?: boolean): string {
-  const bags = bagCount ? `${bagCount} bag${bagCount === 1 ? "" : "s"}` : "";
+export function loadLabel(bagCount: number, boxes?: boolean, moveOut?: boolean): string {
+  const bags = bagCount ? `${moveOut ? "move-out cleanout, " : ""}${bagCount} bag${bagCount === 1 ? "" : "s"}` : "";
   if (!boxes) return bags;
   return bags ? `${bags} + up to 10 flattened boxes` : "up to 10 flattened boxes";
 }
@@ -70,6 +72,7 @@ export interface StopDetails {
   unitLabel: string;
   bagCount: number;
   boxes: boolean;
+  moveOut: boolean;
   instructions?: string;
   contact: { name: string; phone: string; email?: string };
 }
@@ -84,7 +87,8 @@ export function validateStop(r: Record<string, unknown>): StopDetails {
   const unitLabel = str(r.unitLabel, 16);
   if (!unitLabel || !UNIT_RE.test(unitLabel)) throw bad("Use letters, numbers or a dash for your unit (e.g. 204 or 12-B).");
   if (r.boxes !== undefined && typeof r.boxes !== "boolean") throw new AppError("invalid-argument", "Say whether you're adding boxes.");
-  priceFor(r.bagCount as number, undefined, r.boxes === true); // throws unless 1-3 bags, or 0-3 bags with boxes
+  if (r.moveOut !== undefined && typeof r.moveOut !== "boolean") throw new AppError("invalid-argument", "Say whether this is a move-out cleanout.");
+  priceFor(r.bagCount as number, undefined, r.boxes === true, r.moveOut === true); // throws unless 1-3 bags (0 with boxes), or 4-10 for a move-out
   const instructions = str(r.instructions ?? "", 280);
   if (instructions === null) throw bad("Keep pickup instructions under 280 characters.");
   const c = (r.contact ?? {}) as Record<string, unknown>;
@@ -101,6 +105,7 @@ export function validateStop(r: Record<string, unknown>): StopDetails {
     unitLabel: unitLabel.toUpperCase(),
     bagCount: r.bagCount as number,
     boxes: r.boxes === true,
+    moveOut: r.moveOut === true,
     instructions: instructions || undefined,
     contact: { name, phone, email: email || undefined },
   };
@@ -178,7 +183,7 @@ export async function createBookingPayment(ctx: Ctx, caller: Caller, raw: unknow
   // A discount code is checked here, on the server; the customer pays the discounted total.
   const rawCode = (raw as { discountCode?: unknown } | null)?.discountCode;
   const discount = rawCode ? await checkDiscount(ctx, caller, rawCode, bookingId) : null;
-  const price = priceFor(req.bagCount, discount ? { code: discount.code, percentOff: discount.percentOff, amountOffCents: discount.amountOffCents } : undefined, req.boxes);
+  const price = priceFor(req.bagCount, discount ? { code: discount.code, percentOff: discount.percentOff, amountOffCents: discount.amountOffCents } : undefined, req.boxes, req.moveOut);
 
   const nowIso = now.toISOString();
   const holdExpiresAt = new Date(now.getTime() + PAYMENTS.holdMinutes * 60_000).toISOString();
@@ -192,6 +197,7 @@ export async function createBookingPayment(ctx: Ctx, caller: Caller, raw: unknow
     serviceDate: req.serviceDate,
     bagCount: req.bagCount,
     ...(req.boxes ? { boxes: true } : {}),
+    ...(req.moveOut ? { moveOut: true } : {}),
     instructions: req.instructions,
     contact: req.contact,
     price,
@@ -207,7 +213,7 @@ export async function createBookingPayment(ctx: Ctx, caller: Caller, raw: unknow
     updatedAt: nowIso,
   };
 
-  await ctx.store.reserveBooking(booking, { maxStops: CAPACITY.maxStopsPerNight, maxBags: CAPACITY.maxBagsPerNight });
+  await ctx.store.reserveBooking(booking, { maxStops: CAPACITY.maxStopsPerNight, maxBags: CAPACITY.maxBagsPerNight, maxMoveOuts: CAPACITY.maxMoveOutsPerNight });
   await ctx.store.recordTermsAcceptance(
     {
       uid: caller.uid, documentType: "service_terms", documentVersion: req.acceptedServiceTermsVersion,
@@ -224,7 +230,7 @@ export async function createBookingPayment(ctx: Ctx, caller: Caller, raw: unknow
         currency: price.currency,
         customerId,
         saveForFutureOnSession: !!booking.saveCardConsent,
-        description: `Trash Lads pickup ${req.serviceDate}, ${loadLabel(req.bagCount, req.boxes)}`,
+        description: `Trash Lads pickup ${req.serviceDate}, ${loadLabel(req.bagCount, req.boxes, req.moveOut)}`,
         metadata: { bookingId, uid: caller.uid, serviceDate: req.serviceDate, bagCount: String(req.bagCount), boxes: req.boxes ? "yes" : "no" },
       },
       `pi-${bookingId}`,

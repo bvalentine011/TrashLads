@@ -66,6 +66,7 @@ export async function saveRepeatPlan(ctx: Ctx, caller: Caller, raw: unknown): Pr
   await requireCurrentRegistrationTerms(ctx, caller.uid);
   const r = (raw ?? {}) as Record<string, unknown>;
   const stop = validateStop(r);
+  if (stop.moveOut) throw bad("A move-out cleanout is a one-time pickup. Book it from Book a pickup.");
   const weekdays = validateWeekdays(r.weekdays);
   const property = await ctx.store.getProperty(stop.propertyId);
   assertPropertyServed(property);
@@ -131,6 +132,7 @@ export async function saveRepeatPlan(ctx: Ctx, caller: Caller, raw: unknown): Pr
     ...card,
     serviceTermsVersion: TERMS.serviceTermsVersion,
     skipDates: (existing?.skipDates ?? []).filter((d) => d >= easternNow(ctx.now()).date),
+    ...(existing?.holds?.length ? { holds: existing.holds.filter((h) => h.to >= easternNow(ctx.now()).date) } : {}),
     consecutiveFailures: setupIntentId ? 0 : existing?.consecutiveFailures ?? 0,
     consent: consent!,
     ...(existing?.lastRun ? { lastRun: existing.lastRun } : {}),
@@ -202,6 +204,43 @@ export async function setRepeatSkip(ctx: Ctx, caller: Caller, raw: unknown): Pro
   return { skipDates };
 }
 
+export function onHold(plan: Pick<RepeatPlan, "holds">, date: string): boolean {
+  return (plan.holds ?? []).some((h) => h.from <= date && date <= h.to);
+}
+
+const MAX_HOLDS = 5;
+
+/** Vacation hold: no repeat pickups (and no charges) from..to, inclusive. */
+export async function setRepeatHold(ctx: Ctx, caller: Caller, raw: unknown): Promise<{ holds: { from: string; to: string }[] }> {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  if (!isIsoDate(r.from) || !isIsoDate(r.to)) throw bad("Choose the first and last night you'll be away.");
+  const from = r.from;
+  const to = r.to;
+  if (to < from) throw bad("The last night has to be on or after the first.");
+  if (from < firstChangeableDate(ctx.now())) {
+    throw new AppError("failed-precondition", "Holds start after tomorrow's pickup is booked (noon). For tomorrow, cancel the pickup from My Pickups.", "hold-too-late");
+  }
+  const today = easternNow(ctx.now()).date;
+  if (to > addDays(today, 120)) throw bad("Holds can go up to four months ahead.");
+  const plan = await ownPlan(ctx, caller);
+  const holds = (plan.holds ?? []).filter((h) => h.to >= today);
+  if (holds.length >= MAX_HOLDS) throw bad("You can have up to 5 holds. Remove one first.");
+  holds.push({ from, to });
+  holds.sort((a, b) => a.from.localeCompare(b.from));
+  await ctx.store.patchRepeatPlan(caller.uid, { holds, updatedAt: ctx.now().toISOString() });
+  await ctx.store.audit({ at: ctx.now().toISOString(), actor: caller.uid, action: "repeat-hold-added", detail: { from, to } });
+  return { holds };
+}
+
+export async function removeRepeatHold(ctx: Ctx, caller: Caller, raw: unknown): Promise<{ holds: { from: string; to: string }[] }> {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const plan = await ownPlan(ctx, caller);
+  const today = easternNow(ctx.now()).date;
+  const holds = (plan.holds ?? []).filter((h) => h.to >= today && !(h.from === r.from && h.to === r.to));
+  await ctx.store.patchRepeatPlan(caller.uid, { holds, updatedAt: ctx.now().toISOString() });
+  return { holds };
+}
+
 // ---------------------------------------------------------------------------------------------
 // The daily run
 
@@ -255,7 +294,7 @@ async function runOne(ctx: Ctx, plan: RepeatPlan, date: string): Promise<RunOutc
     return outcome;
   };
 
-  if (plan.skipDates.includes(date)) return mark("skipped");
+  if (plan.skipDates.includes(date) || onHold(plan, date)) return mark("skipped");
   if (plan.livemode !== ctx.gateway.livemode) return mark("unavailable");
 
   const property = await ctx.store.getProperty(plan.propertyId);

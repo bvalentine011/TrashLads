@@ -81,6 +81,8 @@ export interface Booking {
   photo?: { takenAt: string; expiresAt: string; bytes: number };
   /** Set when the pickup was booked automatically from the customer's repeat pickups. */
   repeatPlanId?: string;
+  /** Move-out cleanout: 4-10 tied bags (no furniture). Limited per night. */
+  moveOut?: boolean;
   /** Set on a declined repeat charge that paused the customer's repeat pickups. */
   repeatPlanPaused?: boolean;
   /** When and by whom the pickup was canceled. */
@@ -183,6 +185,8 @@ export interface RepeatPlan {
   serviceTermsVersion: string;
   /** Nights the customer chose to skip (YYYY-MM-DD). */
   skipDates: string[];
+  /** Vacation holds: no pickups or charges from..to (inclusive). */
+  holds?: { from: string; to: string }[];
   consecutiveFailures: number;
   /** The exact authorization the customer agreed to. */
   consent: { version: string; text: string; acceptedAt: string };

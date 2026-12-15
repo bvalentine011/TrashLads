@@ -59,6 +59,7 @@ export function Home() {
             <li>Every pickup has a <b>{money(PRICING.baseFeeCents)} base fee</b>.</li>
             <li>Each bag adds <b>{money(PRICING.perBagCents)}</b>, up to 3 bags.</li>
             <li>Up to {PRICING.maxBoxes} flattened boxes add <b>{money(PRICING.boxAddOnCents)}</b>, just like a bag. On their own they're <b>{money(totalFor(0, true))}</b>.</li>
+            <li>Moving out? Book a <b>move-out cleanout</b>: {PRICING.moveOutMinBags} to {PRICING.moveOutMaxBags} tied bags in one pickup, same rates.</li>
             <li>Cancel before 5 PM on your pickup night for a full refund.</li>
           </ul>
         </div>

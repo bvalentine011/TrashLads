@@ -1,7 +1,8 @@
 import type { Firestore, Transaction } from "firebase-admin/firestore";
 import { FieldValue } from "firebase-admin/firestore";
 import { AppError } from "../domain/errors";
-import type { PickupPhoto, Store, TermsAcceptance } from "../domain/ports";
+import { assertMoveOutRoom, type CapacityLimits } from "../domain/capacity";
+import type { PickupPhoto, PropertyContact, Store, TermsAcceptance } from "../domain/ports";
 import { ACTIVE_STATUSES, type AuditEntry, type Booking, type DiscountCode, type BookingStatus, type Property, type RefundRequest, type RepeatPlan, type Review, type UserRecord } from "../domain/types";
 
 /**
@@ -44,6 +45,20 @@ export class FirestoreStore implements Store {
     const s = await this.db.collection("settings").doc("closedNights").get();
     const nights = s.get("nights");
     return nights && typeof nights === "object" ? (nights as Record<string, string>) : {};
+  }
+
+  async listBookingsBetween(from: string, to: string): Promise<Booking[]> {
+    const q = await this.bookings().where("serviceDate", ">=", from).where("serviceDate", "<=", to).get();
+    return q.docs.map((d) => d.data() as Booking);
+  }
+
+  async getPropertyContact(propertyId: string): Promise<PropertyContact | null> {
+    const s = await this.db.collection("propertyContacts").doc(propertyId).get();
+    return s.exists ? (s.data() as PropertyContact) : null;
+  }
+
+  async markPropertyReportSent(propertyId: string, month: string, atIso: string): Promise<void> {
+    await this.db.collection("propertyContacts").doc(propertyId).set({ reportsSent: { [month]: atIso } }, { merge: true });
   }
 
   async repeatPickupsEnabled(): Promise<boolean> {
@@ -115,7 +130,7 @@ export class FirestoreStore implements Store {
     return s.exists ? ({ id, ...s.data() } as Property) : null;
   }
 
-  async reserveBooking(booking: Booking, limits: { maxStops: number; maxBags: number }): Promise<void> {
+  async reserveBooking(booking: Booking, limits: CapacityLimits): Promise<void> {
     await this.db.runTransaction(async (tx) => {
       const nightRef = this.nights().doc(booking.serviceDate);
       const unitRef = this.unitNights().doc(unitKey(booking));
@@ -130,7 +145,9 @@ export class FirestoreStore implements Store {
       if (stops + 1 > limits.maxStops || bags + booking.bagCount > limits.maxBags) {
         throw new AppError("resource-exhausted", "That night is full. Choose another night.", "night-full");
       }
-      tx.set(nightRef, { stops: stops + 1, bags: bags + booking.bagCount, updatedAt: booking.createdAt }, { merge: true });
+      const moveOuts = (night.get("moveOuts") as number | undefined) ?? 0;
+      assertMoveOutRoom(booking, moveOuts, limits);
+      tx.set(nightRef, { stops: stops + 1, bags: bags + booking.bagCount, ...(booking.moveOut ? { moveOuts: moveOuts + 1 } : {}), updatedAt: booking.createdAt }, { merge: true });
       tx.set(unitRef, { bookingId: booking.id, uid: booking.uid });
       tx.set(bookingRef, booking);
     });
@@ -151,8 +168,12 @@ export class FirestoreStore implements Store {
     return q.docs.map((d) => d.data() as Booking);
   }
 
-  private release(tx: Transaction, b: Booking, unitSnapBookingId: string | undefined, nightStops: number, nightBags: number): void {
-    tx.set(this.nights().doc(b.serviceDate), { stops: Math.max(0, nightStops - 1), bags: Math.max(0, nightBags - b.bagCount) }, { merge: true });
+  private release(tx: Transaction, b: Booking, unitSnapBookingId: string | undefined, nightStops: number, nightBags: number, nightMoveOuts = 0): void {
+    tx.set(
+      this.nights().doc(b.serviceDate),
+      { stops: Math.max(0, nightStops - 1), bags: Math.max(0, nightBags - b.bagCount), ...(b.moveOut ? { moveOuts: Math.max(0, nightMoveOuts - 1) } : {}) },
+      { merge: true },
+    );
     if (unitSnapBookingId === b.id) tx.delete(this.unitNights().doc(unitKey(b)));
   }
 
@@ -206,7 +227,7 @@ export class FirestoreStore implements Store {
     return { bookings: bookings.size, photos: photos.size, emails: emails?.size ?? 0 };
   }
 
-  async moveBooking(bookingId: string, uid: string, newDate: string, limits: { maxStops: number; maxBags: number }, nowIso: string): Promise<Booking> {
+  async moveBooking(bookingId: string, uid: string, newDate: string, limits: CapacityLimits, nowIso: string): Promise<Booking> {
     return this.db.runTransaction(async (tx) => {
       const ref = this.bookings().doc(bookingId);
       const snap = await tx.get(ref);
@@ -227,8 +248,10 @@ export class FirestoreStore implements Store {
       if (stops + 1 > limits.maxStops || bags + b.bagCount > limits.maxBags) {
         throw new AppError("resource-exhausted", "That night is full. Choose another night.", "night-full");
       }
-      this.release(tx, b, oldUnit.get("bookingId"), oldNight.get("stops") ?? 0, oldNight.get("bags") ?? 0);
-      tx.set(this.nights().doc(newDate), { stops: stops + 1, bags: bags + b.bagCount, updatedAt: nowIso }, { merge: true });
+      const newMoveOuts = (newNight.get("moveOuts") as number | undefined) ?? 0;
+      assertMoveOutRoom(b, newMoveOuts, limits);
+      this.release(tx, b, oldUnit.get("bookingId"), oldNight.get("stops") ?? 0, oldNight.get("bags") ?? 0, oldNight.get("moveOuts") ?? 0);
+      tx.set(this.nights().doc(newDate), { stops: stops + 1, bags: bags + b.bagCount, ...(b.moveOut ? { moveOuts: newMoveOuts + 1 } : {}), updatedAt: nowIso }, { merge: true });
       tx.set(this.unitNights().doc(unitKey(moved)), { bookingId: b.id, uid: b.uid });
       const next: Booking = { ...moved, reschedules: [...(b.reschedules ?? []), { from: b.serviceDate, to: newDate, at: nowIso }], updatedAt: nowIso };
       tx.set(ref, next);
@@ -246,7 +269,7 @@ export class FirestoreStore implements Store {
       const next = { ...current, ...patch } as Booking;
       if (holdsCapacity(current.status) && !holdsCapacity(next.status)) {
         const [night, unit] = await Promise.all([tx.get(this.nights().doc(current.serviceDate)), tx.get(this.unitNights().doc(unitKey(current)))]);
-        this.release(tx, current, unit.get("bookingId"), night.get("stops") ?? 0, night.get("bags") ?? 0);
+        this.release(tx, current, unit.get("bookingId"), night.get("stops") ?? 0, night.get("bags") ?? 0, night.get("moveOuts") ?? 0);
       }
       tx.set(ref, next);
       return next;

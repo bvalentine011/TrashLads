@@ -54,7 +54,14 @@ export function Load({ bags, boxes, small }: { bags: number; boxes?: boolean; sm
   const label = [bags ? `${bags} bag${bags === 1 ? "" : "s"}` : "", boxes ? "flattened boxes" : ""].filter(Boolean).join(" and ");
   return (
     <span className={`loadicons${small ? " sm" : ""}`} role="img" aria-label={label}>
-      {Array.from({ length: bags }, (_, i) => <TrashBag key={i} className="ic-bag" />)}
+      {bags > 3 ? (
+        <>
+          <TrashBag className="ic-bag" />
+          <span className="ic-count" aria-hidden>×{bags}</span>
+        </>
+      ) : (
+        Array.from({ length: bags }, (_, i) => <TrashBag key={i} className="ic-bag" />)
+      )}
       {boxes && bags > 0 && <span className="ic-plus" aria-hidden>+</span>}
       {boxes && <FlatBoxes className="ic-box" />}
     </span>

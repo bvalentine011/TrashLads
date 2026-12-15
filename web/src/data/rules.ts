@@ -10,6 +10,9 @@ export const PRICING = {
   /** Up to 10 flattened cardboard boxes: +$3, like a bag. Boxes alone are $8 ($5 pickup fee + $3). */
   boxAddOnCents: 300,
   maxBoxes: 10,
+  /** Move-out cleanout: tied bags only, same rates. Must match functions/src/config.ts. */
+  moveOutMinBags: 4,
+  moveOutMaxBags: 10,
 };
 export const CAPACITY = { maxStopsPerNight: 300, maxBagsPerNight: 900 };
 export const SCHEDULE = {
@@ -39,8 +42,8 @@ export const boxCentsFor = (_bags: number, boxes?: boolean) => (boxes ? PRICING.
 export const totalFor = (bags: number, boxes?: boolean) => PRICING.baseFeeCents + PRICING.perBagCents * bags + boxCentsFor(bags, boxes);
 
 /** "2 bags", "1 bag + boxes", "Boxes only" */
-export function loadLabel(bags: number, boxes?: boolean, long = false): string {
-  const b = bags ? `${bags} bag${bags === 1 ? "" : "s"}` : "";
+export function loadLabel(bags: number, boxes?: boolean, long = false, moveOut = false): string {
+  const b = bags ? `${moveOut ? "Move-out, " : ""}${bags} bag${bags === 1 ? "" : "s"}` : "";
   if (!boxes) return b;
   const box = long ? "up to 10 flattened boxes" : "boxes";
   return b ? `${b} + ${box}` : long ? "Up to 10 flattened boxes" : "Boxes only";

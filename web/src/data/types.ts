@@ -43,6 +43,8 @@ export interface Booking {
   id: string;
   /** Set when booked automatically from the customer's repeat pickups. */
   repeatPlanId?: string;
+  /** Move-out cleanout (4-10 bags). */
+  moveOut?: boolean;
   uid: string;
   propertyId: string;
   buildingLabel: string;
@@ -128,10 +130,12 @@ export interface BookingDraft {
   buildingLabel?: string;
   unitLabel: string;
   serviceDate: string;
-  /** 0 only with boxes. */
-  bagCount: 0 | 1 | 2 | 3;
+  /** 0 only with boxes; 4-10 only for a move-out cleanout. */
+  bagCount: number;
   /** Up to 10 flattened cardboard boxes. */
   boxes?: boolean;
+  /** Move-out cleanout: 4-10 tied bags, no furniture. */
+  moveOut?: boolean;
   instructions?: string;
   contact: { name: string; phone: string; email?: string };
   acceptedPlacementPolicy: boolean;
@@ -206,6 +210,8 @@ export interface RepeatPlan {
   contact: { name: string; phone: string; email?: string };
   card?: { brand?: string; last4?: string };
   skipDates: string[];
+  /** Vacation holds: no pickups or charges from..to (inclusive). */
+  holds?: { from: string; to: string }[];
   consecutiveFailures: number;
   consent: { version: string; text: string; acceptedAt: string };
   lastRun?: { date: string; outcome: "booked" | "declined" | "skipped" | "full" | "unavailable"; bookingId?: string };

@@ -9,6 +9,7 @@
 import { WELCOME_OFFER_CODE } from "../config";
 import { easternNow } from "../dates";
 import type { Booking, DiscountCode } from "../domain/types";
+import { propertyReportEmail, type PropertyReportInput } from "../emails/templates";
 import { confirmationEmail, pickedUpEmail, pickupMovedEmail, receiptEmail, refundEmail, repeatDeclinedEmail, welcomeEmail, type EmailContent } from "../emails/templates";
 
 export interface OutgoingEmail extends EmailContent {
@@ -115,7 +116,7 @@ export async function sendConfirmationIfNewlyConfirmed(
     buildingLabel: after.buildingLabel,
     unitLabel: after.unitLabel,
     bagCount: after.bagCount,
-    boxes: after.boxes,
+    boxes: after.boxes, moveOut: after.moveOut,
     instructions: after.instructions,
     totalCents: after.price.totalCents,
     placementStartMinutes: property?.placementStartMinutes,
@@ -140,7 +141,7 @@ export async function sendPickedUpIfNewlyCompleted(
     buildingLabel: after.buildingLabel,
     unitLabel: after.unitLabel,
     bagCount: after.bagCount,
-    boxes: after.boxes,
+    boxes: after.boxes, moveOut: after.moveOut,
     completedAt: after.completedAt ?? after.updatedAt,
     photoJpeg: photo ?? undefined,
   });
@@ -165,7 +166,7 @@ export async function sendPickupMovedIfMoved(
     buildingLabel: after.buildingLabel,
     unitLabel: after.unitLabel,
     bagCount: after.bagCount,
-    boxes: after.boxes,
+    boxes: after.boxes, moveOut: after.moveOut,
     placementStartMinutes: property?.placementStartMinutes,
   });
   return deliver(deps, `moved:${after.id}:${after.reschedules?.length ?? 0}`, "pickup_moved", user?.email, content);
@@ -213,4 +214,9 @@ export async function sendRepeatDeclined(
     paused: after.repeatPlanPaused === true,
   });
   return deliver(deps, `repeat-declined:${after.id}`, "repeat_declined", user?.email, content);
+}
+
+/** Emails a community's monthly report to its property manager. sendId makes each press of Send its own email. */
+export async function sendPropertyReport(deps: EmailDeps, to: string, input: PropertyReportInput, propertyId: string, month: string, sendId: string): Promise<EmailOutcome> {
+  return deliver(deps, `property-report:${propertyId}:${month}:${sendId}`, "property_report", to, propertyReportEmail(input));
 }

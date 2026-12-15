@@ -139,8 +139,8 @@ export function createFirebaseSource(): DataSource {
       await setDoc(doc(db, "users", uid()), data, { merge: true });
     },
 
-    async previewDiscount(code: string, bagCount: number, boxes?: boolean) {
-      return (await call("previewDiscountCode", { code, bagCount, boxes: !!boxes })) as import("../payments/api").DiscountPreview;
+    async previewDiscount(code: string, bagCount: number, boxes?: boolean, moveOut?: boolean) {
+      return (await call("previewDiscountCode", { code, bagCount, boxes: !!boxes, moveOut: !!moveOut })) as import("../payments/api").DiscountPreview;
     },
     async ownerListDiscounts() {
       const snap = await getDocs(collection(db, "discountCodes"));
@@ -200,6 +200,22 @@ export function createFirebaseSource(): DataSource {
       throw new Error("Couldn't add that community. Try a slightly different name.");
     },
 
+    async ownerGetPropertyContact(id) {
+      const s = await getDoc(doc(db, "propertyContacts", id));
+      return s.exists() ? { name: s.get("managerName") ?? undefined, email: s.get("managerEmail") ?? undefined } : null;
+    },
+    async ownerSavePropertyContact(id, c) {
+      const email = (c.email ?? "").trim();
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Enter a valid email for the property manager.");
+      await setDoc(doc(db, "propertyContacts", id), { managerName: (c.name ?? "").trim(), managerEmail: email, updatedAt: new Date().toISOString() }, { merge: true });
+    },
+    async ownerPropertyReport(propertyId, month) {
+      return call<import("./propertyReport").PropertyReportResult>("ownerGetPropertyReport", { propertyId, month });
+    },
+    async ownerSendPropertyReport(propertyId, month) {
+      return call<{ sentTo: string; sentAt: string }>("ownerSendPropertyReport", { propertyId, month });
+    },
+
     watchFeatures(cb) {
       return onSnapshot(
         doc(db, "settings", "features"),
@@ -224,6 +240,8 @@ export function createFirebaseSource(): DataSource {
     async repeatResume() { await call("repeatResume", {}); },
     async repeatStop() { await call("repeatStop", {}); },
     async repeatSkip(date, skip) { await call("repeatSkip", { date, skip }); },
+    async repeatHold(from, to) { await call("repeatHold", { from, to }); },
+    async repeatRemoveHold(from, to) { await call("repeatRemoveHold", { from, to }); },
 
     watchClosedNights(cb) {
       return onSnapshot(

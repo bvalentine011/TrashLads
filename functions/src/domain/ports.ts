@@ -1,3 +1,4 @@
+import type { CapacityLimits } from "./capacity";
 import type { AuditEntry, Booking, BookingStatus, DiscountCode, Property, RefundRequest, RepeatPlan, UserRecord, Review } from "./types";
 
 /**
@@ -10,6 +11,11 @@ export interface Store {
   ownerClosedNights(): Promise<Record<string, string>>;
   /** Owner switch in Firestore settings/features. */
   repeatPickupsEnabled(): Promise<boolean>;
+  /** Bookings with a service date from..to (YYYY-MM-DD, inclusive). */
+  listBookingsBetween(from: string, to: string): Promise<Booking[]>;
+  /** Owner-only contact for a community's property manager (propertyContacts/{id}). */
+  getPropertyContact(propertyId: string): Promise<PropertyContact | null>;
+  markPropertyReportSent(propertyId: string, month: string, atIso: string): Promise<void>;
   getRepeatPlan(uid: string): Promise<RepeatPlan | null>;
   putRepeatPlan(plan: RepeatPlan): Promise<void>;
   patchRepeatPlan(uid: string, patch: Partial<RepeatPlan>): Promise<void>;
@@ -31,7 +37,7 @@ export interface Store {
    * other active booking that night, then writes the booking and the night totals.
    * Throws AppError("resource-exhausted") when full, ("already-exists") on a duplicate.
    */
-  reserveBooking(booking: Booking, limits: { maxStops: number; maxBags: number }): Promise<void>;
+  reserveBooking(booking: Booking, limits: CapacityLimits): Promise<void>;
 
   getBooking(id: string): Promise<Booking | null>;
   findBookingByPaymentIntent(paymentIntentId: string): Promise<Booking | null>;
@@ -77,7 +83,7 @@ export interface Store {
    * Moves a confirmed booking to another night in one transaction: frees its spot on the old night
    * and takes one on the new night (if there's room and the account hasn't booked that unit then).
    */
-  moveBooking(bookingId: string, uid: string, newDate: string, limits: { maxStops: number; maxBags: number }, nowIso: string): Promise<Booking>;
+  moveBooking(bookingId: string, uid: string, newDate: string, limits: CapacityLimits, nowIso: string): Promise<Booking>;
   getDiscountCode(code: string): Promise<DiscountCode | null>;
   /** Adds one paid use to a code. */
   countDiscountRedemption(code: string): Promise<void>;
@@ -122,6 +128,13 @@ export interface CreatePaymentIntentInput {
   paymentMethodId?: string;
   description: string;
   metadata: Record<string, string>;
+}
+
+export interface PropertyContact {
+  managerName?: string;
+  managerEmail?: string;
+  /** month (YYYY-MM) → when the report was last emailed */
+  reportsSent?: Record<string, string>;
 }
 
 export interface OffSessionChargeInput {

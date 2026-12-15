@@ -12,6 +12,7 @@ export interface Price {
   perBagCents: number;
   subtotalCents: number;
   boxes?: boolean;
+  moveOut?: boolean;
   boxCents?: number;
   /** Set when a discount code was applied. */
   discountCode?: string;
@@ -33,9 +34,10 @@ export interface BookingDraft {
   unitLabel: string;
   serviceDate: string; // yyyy-mm-dd
   /** 0 only with boxes. */
-  bagCount: 0 | 1 | 2 | 3;
+  bagCount: number;
   /** Up to 10 flattened cardboard boxes. */
   boxes?: boolean;
+  moveOut?: boolean;
   instructions?: string;
   contact: { name: string; phone: string; email?: string };
   /** From the "Keep your community clean" checkbox on the Book screen. */
@@ -70,7 +72,7 @@ export const api = {
   acceptTerms: call<{ version: string; ageConfirmed: boolean }, { version: string }>("acceptTerms"),
   getCheckoutSetup: call<Record<string, never>, CheckoutSetup>("getCheckoutSetup"),
   startBookingPayment: call<StartBookingPaymentRequest, StartBookingPaymentResult>("startBookingPayment"),
-  previewDiscountCode: call<{ code: string; bagCount: number; boxes?: boolean }, DiscountPreview>("previewDiscountCode"),
+  previewDiscountCode: call<{ code: string; bagCount: number; boxes?: boolean; moveOut?: boolean }, DiscountPreview>("previewDiscountCode"),
   cancelMyBooking: call<{ bookingId: string }, { canceled: boolean; refundRequestId?: string; reason?: string }>("cancelMyBooking"),
   requestRefund: call<{ bookingId: string; reason: string }, { refundRequestId: string }>("requestRefund"),
   startSaveCard: call<{ consentVersion: string }, { clientSecret: string }>("startSaveCard"),

@@ -115,6 +115,15 @@ service cloud.firestore {
         && request.resource.data.nights.size() <= 200;
     }
 
+    // Property manager contact for each community. Owner only (never public, unlike properties).
+    match /propertyContacts/{propertyId} {
+      allow read: if isOwner();
+      allow write: if isOwner()
+        && request.resource.data.keys().hasOnly(['managerName', 'managerEmail', 'reportsSent', 'updatedAt'])
+        && (!('managerName' in request.resource.data) || (request.resource.data.managerName is string && request.resource.data.managerName.size() <= 80))
+        && (!('managerEmail' in request.resource.data) || (request.resource.data.managerEmail is string && request.resource.data.managerEmail.size() <= 254));
+    }
+
     // Feature switches the owner flips from the app. Everyone reads them so the app shows the right screens.
     match /settings/features {
       allow read: if true;

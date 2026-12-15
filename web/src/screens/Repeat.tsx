@@ -131,15 +131,16 @@ function PlanOverview({ plan, onEdit }: { plan: RepeatPlan; onEdit: () => void }
         <ul className="repeat-nights">
           {upcoming.map((d) => {
             const shut = closedReason(d, closed);
-            const skipped = plan.skipDates.includes(d);
+            const held = (plan.holds ?? []).some((h) => h.from <= d && d <= h.to);
+            const skipped = plan.skipDates.includes(d) || held;
             const locked = d < firstOpen;
             return (
               <li key={d} className={skipped || shut ? "off" : ""}>
                 <span className="rn-date">{formatDate(d, "day")}</span>
                 <span className="rn-state muted small">
-                  {shut ? `Closed: ${shut}` : paused ? "Paused" : skipped ? "Skipped" : locked ? "Booking now" : "Will book at noon the day before"}
+                  {shut ? `Closed: ${shut}` : paused ? "Paused" : held ? "Vacation hold" : skipped ? "Skipped" : locked ? "Booking now" : "Will book at noon the day before"}
                 </span>
-                {!shut && !locked && (
+                {!shut && !locked && !held && (
                   <button className="btn btn-sm btn-outline" disabled={busy} onClick={() => run(() => data.repeatSkip(d, !skipped))}>
                     {skipped ? "Undo skip" : "Skip"}
                   </button>
@@ -149,6 +150,8 @@ function PlanOverview({ plan, onEdit }: { plan: RepeatPlan; onEdit: () => void }
           })}
         </ul>
       </section>
+
+      <HoldsCard plan={plan} busy={busy} run={run} />
 
       <Dialog open={stopping} onClose={() => setStopping(false)} title="Stop repeat pickups?">
         <p>We won't book or charge any more nights. Pickups already booked stay booked; you can cancel them from My Pickups. The card saved for repeat pickups is removed.</p>
@@ -470,5 +473,53 @@ function DemoCard({ onSaved }: { onSaved: (setupIntentId: string) => Promise<voi
         try { await onSaved("seti_demo"); } catch (e) { setError((e as Error).message); setBusy(false); }
       }}>{busy ? "Saving…" : "Save card and start repeat pickups"}</button>
     </div>
+  );
+}
+
+/** Vacation holds: pick the first and last night away; nothing is booked or charged in between. */
+function HoldsCard({ plan, busy, run }: { plan: RepeatPlan; busy: boolean; run: (fn: () => Promise<void>) => Promise<void> }) {
+  const { data } = useData();
+  const min = firstChangeableDate();
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const today = easternNow().date;
+  const holds = (plan.holds ?? []).filter((h) => h.to >= today);
+  const canAdd = from && to && to >= from && from >= min;
+  return (
+    <section className="card pad" aria-labelledby="holds-h">
+      <h2 id="holds-h" className="sec-title">Going away?</h2>
+      <p className="muted small" style={{ margin: ".3rem 0 .8rem" }}>Put your repeat pickups on hold while you're gone. Nothing is booked or charged during a hold, and they start again by themselves after.</p>
+      {holds.length > 0 && (
+        <ul className="repeat-nights" style={{ marginBottom: ".9rem" }}>
+          {holds.map((h) => (
+            <li key={`${h.from}-${h.to}`}>
+              <span className="rn-date">{formatDate(h.from, "day")}</span>
+              <span className="rn-state muted small">to {formatDate(h.to, "day")}</span>
+              <button className="btn btn-sm btn-outline" disabled={busy} onClick={() => run(() => data.repeatRemoveHold(h.from, h.to))}>Remove</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form
+        className="grid2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!canAdd) return;
+          run(async () => { await data.repeatHold(from, to); setFrom(""); setTo(""); });
+        }}
+      >
+        <div className="field">
+          <label htmlFor="hold-from">First night away</label>
+          <input id="hold-from" type="date" className="input" min={min} value={from} onChange={(e) => { setFrom(e.target.value); if (!to || to < e.target.value) setTo(e.target.value); }} />
+        </div>
+        <div className="field">
+          <label htmlFor="hold-to">Last night away</label>
+          <input id="hold-to" type="date" className="input" min={from || min} value={to} onChange={(e) => setTo(e.target.value)} />
+        </div>
+        <div>
+          <button className="btn btn-outline" disabled={busy || !canAdd}>Add hold</button>
+        </div>
+      </form>
+    </section>
   );
 }

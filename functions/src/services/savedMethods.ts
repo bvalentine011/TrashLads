@@ -16,7 +16,12 @@ export async function preparePaymentElement(ctx: Ctx, caller: Caller) {
   const customerSessionClientSecret = await ctx.gateway.createCustomerSession(customerId);
   return {
     customerSessionClientSecret,
-    prices: [...[1, 2, 3].map((n) => priceFor(n)), ...[0, 1, 2, 3].map((n) => priceFor(n, undefined, true))],
+    prices: [
+      ...[1, 2, 3].map((n) => priceFor(n)),
+      ...[0, 1, 2, 3].map((n) => priceFor(n, undefined, true)),
+      // Move-out cleanouts, 4-10 bags, with or without boxes.
+      ...[4, 5, 6, 7, 8, 9, 10].flatMap((n) => [priceFor(n, undefined, false, true), priceFor(n, undefined, true, true)]),
+    ],
     serviceTermsVersion: TERMS.serviceTermsVersion,
     savedCardConsent: { version: TERMS.savedCardConsentVersion, text: TERMS.savedCardConsentText },
   };

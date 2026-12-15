@@ -31,7 +31,7 @@ export async function rescheduleMyBooking(
   const nowIso = now.toISOString();
   const moved = await ctx.store.moveBooking(
     booking.id, caller.uid, input.serviceDate as string,
-    { maxStops: CAPACITY.maxStopsPerNight, maxBags: CAPACITY.maxBagsPerNight }, nowIso,
+    { maxStops: CAPACITY.maxStopsPerNight, maxBags: CAPACITY.maxBagsPerNight, maxMoveOuts: CAPACITY.maxMoveOutsPerNight }, nowIso,
   );
   await ctx.store.audit({ at: nowIso, actor: caller.uid, action: "customer-reschedule", bookingId: booking.id, detail: { from: booking.serviceDate, to: moved.serviceDate } });
   return moved;

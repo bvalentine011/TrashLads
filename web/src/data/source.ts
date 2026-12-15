@@ -54,7 +54,7 @@ export interface DataSource {
   /** Demo mode only: books and "pays" without Stripe. */
   demoCheckout?(draft: BookingDraft, opts: { saveCard: boolean; discountCode?: string }): Promise<string>;
   /** Checks a code for the signed-in customer and returns the discounted price. */
-  previewDiscount(code: string, bagCount: number, boxes?: boolean): Promise<import("../payments/api").DiscountPreview>;
+  previewDiscount(code: string, bagCount: number, boxes?: boolean, moveOut?: boolean): Promise<import("../payments/api").DiscountPreview>;
   /** Owner: all discount codes. */
   ownerListDiscounts(): Promise<DiscountCode[]>;
   /** Owner: create or update a code. */
@@ -95,6 +95,12 @@ export interface DataSource {
   /** Removes a community from the owner's list and the booking page. Refused while it has upcoming pickups. */
   ownerDeleteProperty(id: string): Promise<void>;
 
+  // Property manager reports
+  ownerGetPropertyContact(propertyId: string): Promise<{ name?: string; email?: string } | null>;
+  ownerSavePropertyContact(propertyId: string, c: { name?: string; email?: string }): Promise<void>;
+  ownerPropertyReport(propertyId: string, month: string): Promise<import("./propertyReport").PropertyReportResult>;
+  ownerSendPropertyReport(propertyId: string, month: string): Promise<{ sentTo: string; sentAt: string }>;
+
   // Repeat pickups
   /** Owner switches (settings/features). Anyone can read them. */
   watchFeatures(cb: (f: import("./types").Features) => void): Unsubscribe;
@@ -109,6 +115,8 @@ export interface DataSource {
   repeatResume(): Promise<void>;
   repeatStop(): Promise<void>;
   repeatSkip(date: string, skip: boolean): Promise<void>;
+  repeatHold(from: string, to: string): Promise<void>;
+  repeatRemoveHold(from: string, to: string): Promise<void>;
   ownerUpdateSupport(id: string, status: SupportStatus, note?: string): Promise<void>;
   getBooking(id: string): Promise<Booking | null>;
 

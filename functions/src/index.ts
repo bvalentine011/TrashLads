@@ -19,7 +19,8 @@ import { announceNearby, type NearbyDeps } from "./services/nearby";
 import { alertCustomerPickupChange } from "./services/customerAlerts";
 import { alertOwnerNewBooking } from "./services/ownerAlerts";
 import { sendConfirmationIfNewlyConfirmed, sendPickedUpIfNewlyCompleted, sendPickupMovedIfMoved, sendRefundIfRefunded, sendRepeatDeclined, sendWelcome, type EmailDeps } from "./services/emails";
-import { pauseRepeatPlan, resumeRepeatPlan, runRepeatPickups, saveRepeatPlan, setRepeatSkip, startRepeatSetup, stopRepeatPlan } from "./services/repeat";
+import { ownerPropertyReport, ownerSendPropertyReport as sendReport } from "./services/propertyReport";
+import { pauseRepeatPlan, removeRepeatHold, resumeRepeatPlan, runRepeatPickups, saveRepeatPlan, setRepeatHold, setRepeatSkip, startRepeatSetup, stopRepeatPlan } from "./services/repeat";
 import type { Booking, DiscountCode } from "./domain/types";
 import { ROLES } from "./config";
 import { AppError } from "./domain/errors";
@@ -87,8 +88,8 @@ function callerOf(req: CallableRequest): Caller {
 }
 
 /** Wraps a service so AppErrors reach the client as typed HttpsErrors and nothing else leaks. */
-function callable<T>(fn: (ctx: Ctx, caller: Caller, data: any) => Promise<T>) {
-  return onCall({ region, secrets, enforceAppCheck, invoker }, async (req) => {
+function callable<T>(fn: (ctx: Ctx, caller: Caller, data: any) => Promise<T>, extraSecrets: typeof secrets = []) {
+  return onCall({ region, secrets: [...secrets, ...extraSecrets], enforceAppCheck, invoker }, async (req) => {
     const caller = callerOf(req);
     try {
       return await fn(context().ctx, caller, req.data ?? {});
@@ -112,6 +113,10 @@ export const repeatPause = callable((ctx, caller) => pauseRepeatPlan(ctx, caller
 export const repeatResume = callable((ctx, caller) => resumeRepeatPlan(ctx, caller));
 export const repeatStop = callable((ctx, caller) => stopRepeatPlan(ctx, caller));
 export const repeatSkip = callable((ctx, caller, data) => setRepeatSkip(ctx, caller, data));
+export const ownerGetPropertyReport = callable((ctx, caller, data) => ownerPropertyReport(ctx, caller, data));
+export const ownerSendPropertyReport = callable((ctx, caller, data) => sendReport(ctx, caller, data, emailDeps()), [RESEND_API_KEY]);
+export const repeatHold = callable((ctx, caller, data) => setRepeatHold(ctx, caller, data));
+export const repeatRemoveHold = callable((ctx, caller, data) => removeRepeatHold(ctx, caller, data));
 export const cancelMyBooking = callable((ctx, caller, data) => cancelBooking(ctx, caller, data.bookingId));
 export const previewDiscountCode = callable((ctx, caller, data) => previewDiscount(ctx, caller, data));
 export const rescheduleMyPickup = callable((ctx, caller, data) => rescheduleMyBooking(ctx, caller, data));

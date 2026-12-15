@@ -1,6 +1,7 @@
-import type { CreatePaymentIntentInput, GatewayPaymentIntent, GatewayPaymentMethod, OffSessionChargeInput, PaymentGateway, PickupPhoto, Store, TermsAcceptance } from "../src/domain/ports";
+import type { CreatePaymentIntentInput, GatewayPaymentIntent, GatewayPaymentMethod, OffSessionChargeInput, PaymentGateway, PropertyContact, PickupPhoto, Store, TermsAcceptance } from "../src/domain/ports";
 import { ACTIVE_STATUSES, type AuditEntry, type DiscountCode, type Booking, type BookingStatus, type Property, type RefundRequest, type RepeatPlan, type Review, type UserRecord } from "../src/domain/types";
 import { AppError } from "../src/domain/errors";
+import { assertMoveOutRoom, type CapacityLimits } from "../src/domain/capacity";
 import type { Caller, Ctx } from "../src/services/context";
 import { TERMS } from "../src/config";
 
@@ -27,6 +28,13 @@ export class MemoryStore implements Store {
 
   closedNights: Record<string, string> = {};
   repeatOn = true;
+  contacts = new Map<string, PropertyContact>();
+  async listBookingsBetween(from: string, to: string) { return [...this.bookings.values()].filter((b) => b.serviceDate >= from && b.serviceDate <= to).map(clone); }
+  async getPropertyContact(id: string) { return clone(this.contacts.get(id) ?? null); }
+  async markPropertyReportSent(id: string, month: string, at: string) {
+    const c = this.contacts.get(id) ?? {};
+    this.contacts.set(id, { ...c, reportsSent: { ...(c.reportsSent ?? {}), [month]: at } });
+  }
   repeatPlans = new Map<string, RepeatPlan>();
   async repeatPickupsEnabled() { return this.repeatOn; }
   async getRepeatPlan(uid: string) { return clone(this.repeatPlans.get(uid) ?? null); }
@@ -55,13 +63,20 @@ export class MemoryStore implements Store {
   }
   async getProperty(id: string) { return clone(this.properties.get(id) ?? null); }
 
-  async reserveBooking(b: Booking, limits: { maxStops: number; maxBags: number }) {
+  /** Move-out cleanouts per night (kept apart from nights so older tests' expectations stay the same). */
+  moveOutNights = new Map<string, number>();
+  private bumpMoveOut(b: Booking, date: string, by: number) {
+    if (b.moveOut) this.moveOutNights.set(date, Math.max(0, (this.moveOutNights.get(date) ?? 0) + by));
+  }
+  async reserveBooking(b: Booking, limits: CapacityLimits) {
     if (this.bookings.has(b.id)) throw new AppError("already-exists", "exists");
     if (this.unitNights.has(this.unitKey(b))) throw new AppError("already-exists", "unit", "unit-already-booked");
     const n = this.nights.get(b.serviceDate) ?? { stops: 0, bags: 0 };
     if (n.stops + 1 > limits.maxStops || n.bags + b.bagCount > limits.maxBags) {
       throw new AppError("resource-exhausted", "full", "night-full");
     }
+    assertMoveOutRoom(b, this.moveOutNights.get(b.serviceDate) ?? 0, limits);
+    this.bumpMoveOut(b, b.serviceDate, 1);
     this.nights.set(b.serviceDate, { stops: n.stops + 1, bags: n.bags + b.bagCount });
     this.unitNights.set(this.unitKey(b), b.id);
     this.bookings.set(b.id, clone(b));
@@ -102,7 +117,7 @@ export class MemoryStore implements Store {
     this.users.delete(uid);
     return { bookings, photos, emails: 0 };
   }
-  async moveBooking(id: string, uid: string, newDate: string, limits: { maxStops: number; maxBags: number }, nowIso: string) {
+  async moveBooking(id: string, uid: string, newDate: string, limits: CapacityLimits, nowIso: string) {
     const b = this.bookings.get(id);
     if (!b || b.uid !== uid) throw new AppError("not-found", "Pickup not found.");
     if (b.status !== "confirmed") throw new AppError("failed-precondition", "not reschedulable", "not-reschedulable");
@@ -111,6 +126,9 @@ export class MemoryStore implements Store {
     if (this.unitNights.has(this.unitKey(moved))) throw new AppError("already-exists", "unit", "unit-already-booked");
     const n = this.nights.get(newDate) ?? { stops: 0, bags: 0 };
     if (n.stops + 1 > limits.maxStops || n.bags + b.bagCount > limits.maxBags) throw new AppError("resource-exhausted", "full", "night-full");
+    assertMoveOutRoom(b, this.moveOutNights.get(newDate) ?? 0, limits);
+    this.bumpMoveOut(b, b.serviceDate, -1);
+    this.bumpMoveOut(b, newDate, 1);
     const old = this.nights.get(b.serviceDate)!;
     this.nights.set(b.serviceDate, { stops: old.stops - 1, bags: old.bags - b.bagCount });
     if (this.unitNights.get(this.unitKey(b)) === b.id) this.unitNights.delete(this.unitKey(b));
@@ -128,6 +146,7 @@ export class MemoryStore implements Store {
     if (ACTIVE_STATUSES.includes(cur.status) && !ACTIVE_STATUSES.includes(next.status)) {
       const n = this.nights.get(cur.serviceDate)!;
       this.nights.set(cur.serviceDate, { stops: n.stops - 1, bags: n.bags - cur.bagCount });
+      this.bumpMoveOut(cur, cur.serviceDate, -1);
       if (this.unitNights.get(this.unitKey(cur)) === cur.id) this.unitNights.delete(this.unitKey(cur));
     }
     this.bookings.set(id, next);

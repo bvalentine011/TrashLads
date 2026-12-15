@@ -11,6 +11,8 @@ export interface PriceBreakdown {
   /** Up to 10 flattened cardboard boxes. On their own they cost the pickup fee; with bags, boxCents is added. */
   boxes?: boolean;
   boxCents?: number;
+  /** Move-out cleanout (4-10 bags). */
+  moveOut?: boolean;
   /** Discount code applied, and how much it took off (before tax). */
   discountCode?: string;
   discountCents?: number;
@@ -34,10 +36,15 @@ export function isAllowedBagCount(n: unknown): n is 1 | 2 | 3 {
 /**
  * $5 pickup fee + $3 per bag: 1 bag = $8, 2 = $11, 3 = $14.
  * Flattened cardboard boxes (up to 10): +$3, like a bag. Boxes alone = $8, 1 bag + boxes = $11.
+ * Move-out cleanout: 4-10 bags at the same rates (4 bags = $17, 10 bags = $35).
  * Before any tax and discount.
  */
-export function priceFor(bagCount: number, discount?: DiscountTerms, boxes = false): PriceBreakdown {
-  if (!(isAllowedBagCount(bagCount) || (boxes && bagCount === 0))) {
+export function priceFor(bagCount: number, discount?: DiscountTerms, boxes = false, moveOut = false): PriceBreakdown {
+  if (moveOut) {
+    if (!Number.isInteger(bagCount) || bagCount < PRICING.moveOutMinBags || bagCount > PRICING.moveOutMaxBags) {
+      throw new AppError("invalid-argument", `A move-out cleanout is ${PRICING.moveOutMinBags} to ${PRICING.moveOutMaxBags} bags.`);
+    }
+  } else if (!(isAllowedBagCount(bagCount) || (boxes && bagCount === 0))) {
     throw new AppError("invalid-argument", boxes ? "Choose 0 to 3 bags with your boxes." : "Choose 1, 2 or 3 bags, or add boxes.");
   }
   const bagSubtotalCents = PRICING.perBagCents * bagCount;
@@ -59,6 +66,7 @@ export function priceFor(bagCount: number, discount?: DiscountTerms, boxes = fal
     perBagCents: PRICING.perBagCents,
     bagSubtotalCents,
     ...(boxes ? { boxes: true, boxCents } : {}),
+    ...(moveOut ? { moveOut: true } : {}),
     subtotalCents,
     ...(discount && discountCents > 0 ? { discountCode: discount.code, discountCents } : {}),
     taxCents,

@@ -33,7 +33,8 @@ function firstName(name: string | undefined): string {
 }
 
 /** "2 bags", "1 bag + up to 10 flattened boxes", "Up to 10 flattened boxes" */
-export function loadText(bagCount: number, boxes?: boolean): string {
+export function loadText(bagCount: number, boxes?: boolean, moveOut?: boolean): string {
+  if (moveOut) return `Move-out cleanout, ${bagCount} bags${boxes ? " + up to 10 flattened boxes" : ""}`;
   const bags = bagCount ? `${bagCount} bag${bagCount === 1 ? "" : "s"}` : "";
   if (!boxes) return bags;
   return bags ? `${bags} + up to 10 flattened boxes` : "Up to 10 flattened boxes";
@@ -163,6 +164,7 @@ export interface ConfirmationInput {
   unitLabel: string;
   bagCount: number;
   boxes?: boolean;
+  moveOut?: boolean;
   instructions?: string;
   totalCents: number;
   /** Community's bags-out time, minutes after midnight. Defaults to the start of the pickup window. */
@@ -270,7 +272,7 @@ export function confirmationEmail(b: ConfirmationInput): EmailContent {
   const window = `${clock(SCHEDULE.windowStartMinutes)} – ${clock(SCHEDULE.windowEndMinutes)}`;
   const ref = b.bookingId.slice(0, 8).toUpperCase();
   const where = [b.buildingLabel && `Building ${b.buildingLabel}`, b.unitLabel && `Unit ${b.unitLabel}`].filter(Boolean).join(", ");
-  const bags = loadText(b.bagCount, b.boxes);
+  const bags = loadText(b.bagCount, b.boxes, b.moveOut);
   const cancelBy = clock(SCHEDULE.customerCancelCutoffMinutes);
 
   const rows: [string, string][] = [
@@ -334,6 +336,7 @@ export interface PickedUpInput {
   unitLabel: string;
   bagCount: number;
   boxes?: boolean;
+  moveOut?: boolean;
   /** When the stop was completed (ISO). */
   completedAt: string;
   photoJpeg?: Buffer;
@@ -399,6 +402,7 @@ export interface MovedInput {
   unitLabel: string;
   bagCount: number;
   boxes?: boolean;
+  moveOut?: boolean;
   placementStartMinutes?: number;
 }
 
@@ -411,7 +415,7 @@ export function pickupMovedEmail(b: MovedInput): EmailContent {
     ["New pickup night", to],
     ["Was", from],
     ["Where", `${b.propertyName}${where ? `, ${where}` : ""}`],
-    ["Picking up", loadText(b.bagCount, b.boxes)],
+    ["Picking up", loadText(b.bagCount, b.boxes, b.moveOut)],
     ["Bags out", bagsOutRange(b.placementStartMinutes)],
     ["Pickup window", `${clock(SCHEDULE.windowStartMinutes)} – ${clock(SCHEDULE.windowEndMinutes)}`],
   ];
@@ -539,6 +543,7 @@ export interface OwnerNewBookingInput {
   unitLabel: string;
   bagCount: number;
   boxes?: boolean;
+  moveOut?: boolean;
   totalCents: number;
   customerName: string;
   customerPhone?: string;
@@ -549,7 +554,7 @@ export interface OwnerNewBookingInput {
 export function ownerBookingLine(b: OwnerNewBookingInput): string {
   const d = new Date(`${b.serviceDate}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
   const where = [b.propertyName, b.buildingLabel && `Bldg ${b.buildingLabel}`, b.unitLabel && `Unit ${b.unitLabel}`].filter(Boolean).join(", ");
-  return `${where}, ${loadText(b.bagCount, b.boxes).replace("up to 10 flattened boxes", "boxes")}, ${d}, ${money(b.totalCents)}`;
+  return `${where}, ${loadText(b.bagCount, b.boxes, b.moveOut).replace("up to 10 flattened boxes", "boxes")}, ${d}, ${money(b.totalCents)}`;
 }
 
 export function ownerNewBookingEmail(b: OwnerNewBookingInput): EmailContent {
@@ -557,7 +562,7 @@ export function ownerNewBookingEmail(b: OwnerNewBookingInput): EmailContent {
   const rows: [string, string][] = [
     ["Night", date],
     ["Where", [b.propertyName, b.buildingLabel && `Building ${b.buildingLabel}`, b.unitLabel && `Unit ${b.unitLabel}`].filter(Boolean).join(", ")],
-    ["Picking up", loadText(b.bagCount, b.boxes)],
+    ["Picking up", loadText(b.bagCount, b.boxes, b.moveOut)],
     ["Paid", money(b.totalCents)],
     ["Customer", b.customerName],
     ...(b.customerPhone ? ([["Phone", b.customerPhone]] as [string, string][]) : []),
@@ -575,4 +580,69 @@ ${button("Open tonight's route", `${SITE.url}/owner`)}
   );
   const text = ["New pickup booked", "", ...rows.map(([k, v]) => `${k}: ${v}`), "", `Route: ${SITE.url}/owner`].join("\n");
   return { subject: `New pickup: ${b.propertyName}, ${date}`, html, text };
+}
+
+export interface PropertyReportInput {
+  propertyName: string;
+  monthLabel: string;
+  managerName?: string;
+  pickupsCompleted: number;
+  bagsCollected: number;
+  boxPickups: number;
+  moveOutCleanouts: number;
+  nightsServiced: number;
+  homesServed: number;
+  returningHomes: number;
+  photosTaken: number;
+  missed: { date: string; note?: string }[];
+  completionRate: number | null;
+  /** Owner's phone, shown so the manager can call. */
+  phone: string;
+}
+
+/** The monthly report a property manager gets: what Trash Lads did at their community. */
+export function propertyReportEmail(r: PropertyReportInput): EmailContent {
+  const hi = r.managerName ? `Hi ${firstName(r.managerName)},` : "Hello,";
+  const headline = `Trash Lads at ${r.propertyName}: ${r.monthLabel}`;
+  const rows: [string, string][] = [
+    ["Pickups completed", String(r.pickupsCompleted)],
+    ["Bags taken to the dumpster", String(r.bagsCollected)],
+    ["Nights we serviced", String(r.nightsServiced)],
+    ["Apartments served", String(r.homesServed)],
+    ["Apartments that came back for more", String(r.returningHomes)],
+    ...(r.boxPickups ? ([["Pickups with flattened boxes", String(r.boxPickups)]] as [string, string][]) : []),
+    ...(r.moveOutCleanouts ? ([["Move-out cleanouts", String(r.moveOutCleanouts)]] as [string, string][]) : []),
+    ["Pickups with a photo for proof", String(r.photosTaken)],
+    ["Completed as booked", r.completionRate === null ? "No pickups due" : `${r.completionRate}%`],
+  ];
+  const lead = r.pickupsCompleted
+    ? `Here's what Trash Lads did for your residents in ${r.monthLabel}. Every pickup was paid for by the resident; it cost the property nothing.`
+    : `We didn't complete any pickups at ${r.propertyName} in ${r.monthLabel}. Resident flyers or a note in your resident newsletter help people find us.`;
+  const missedHtml = r.missed.length
+    ? `<p style="margin:18px 0 6px;font-weight:800;color:${C.forest};">Missed pickups</p>
+<ul style="margin:0;padding-left:20px;color:${C.ink};">${r.missed.map((m) => `<li style="margin:2px 0;">${escapeHtml(longDate(m.date))}${m.note ? `: ${escapeHtml(m.note)}` : ""}</li>`).join("")}</ul>`
+    : r.pickupsCompleted
+      ? `<p style="margin:18px 0 0;color:${C.moss};font-weight:700;">No missed pickups this month.</p>`
+      : "";
+  const html = frame(
+    headline,
+    `<h1 style="margin:0 0 10px;font-size:24px;line-height:1.25;color:${C.forest};">${escapeHtml(headline)}</h1>
+<p style="margin:0 0 6px;">${escapeHtml(hi)}</p>
+<p style="margin:0 0 14px;">${escapeHtml(lead)}</p>
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border:1px solid ${C.line};border-radius:12px;">
+<tr><td style="padding:12px 18px;">
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%">
+${rows.map(([k, v]) => `<tr><td style="padding:7px 0;border-bottom:1px solid ${C.line};color:${C.ink};">${escapeHtml(k)}</td><td align="right" style="padding:7px 0;border-bottom:1px solid ${C.line};font-weight:800;color:${C.forest};">${escapeHtml(v)}</td></tr>`).join("")}
+</table></td></tr></table>
+${missedHtml}
+<p style="margin:18px 0 0;">Questions, or something you'd like us to handle differently? Call or text ${escapeHtml(r.phone)}, or reply to this email.</p>
+<p style="margin:14px 0 0;color:${C.muted};font-size:13px;">This report counts pickups only. It doesn't include residents' names or apartment numbers.</p>`,
+  );
+  const text = [
+    headline, "", hi, "", lead, "",
+    ...rows.map(([k, v]) => `${k}: ${v}`),
+    ...(r.missed.length ? ["", "Missed pickups:", ...r.missed.map((m) => `- ${longDate(m.date)}${m.note ? `: ${m.note}` : ""}`)] : []),
+    "", `Questions? Call or text ${r.phone}, or reply to this email.`,
+  ].join("\n");
+  return { subject: headline, html, text };
 }

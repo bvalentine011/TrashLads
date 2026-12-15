@@ -21,8 +21,9 @@ export function Book() {
     buildingLabel: draft?.buildingLabel ?? d0?.buildingLabel ?? "",
     unitLabel: draft?.unitLabel ?? d0?.unitLabel ?? "",
     serviceDate: draft?.serviceDate ?? "",
-    bagCount: (draft?.bagCount ?? 1) as 0 | 1 | 2 | 3,
+    bagCount: draft?.bagCount ?? 1,
     boxes: draft?.boxes ?? false,
+    moveOut: draft?.moveOut ?? false,
     instructions: draft?.instructions ?? d0?.instructions ?? "",
     name: draft?.contact.name ?? user?.name ?? "",
     phone: draft?.contact.phone ?? user?.phone ?? "",
@@ -87,6 +88,7 @@ export function Book() {
       serviceDate: f.serviceDate,
       bagCount: f.bagCount,
       boxes: f.boxes,
+      ...(f.moveOut ? { moveOut: true } : {}),
       instructions: f.instructions.trim() || undefined,
       contact: { name: f.name.trim(), phone: f.phone, email: f.email.trim() || undefined },
       acceptedPlacementPolicy: true,
@@ -142,16 +144,44 @@ export function Book() {
               <div className="loads" role="radiogroup" aria-labelledby="bags-h">
                 <p className="load-group-label" aria-hidden>Trash bags</p>
                 {LOADS.filter((l) => !l.boxes).map((l) => (
-                  <LoadOption key={`${l.bags}`} bags={l.bags} boxes={false} checked={f.bagCount === l.bags && !f.boxes}
-                    onPick={() => setF((x) => ({ ...x, bagCount: l.bags, boxes: false }))} />
+                  <LoadOption key={`${l.bags}`} bags={l.bags} boxes={false} checked={!f.moveOut && f.bagCount === l.bags && !f.boxes}
+                    onPick={() => setF((x) => ({ ...x, bagCount: l.bags, boxes: false, moveOut: false }))} />
                 ))}
                 <p className="load-group-label" aria-hidden>Flattened cardboard boxes <span>(up to {PRICING.maxBoxes})</span></p>
                 <div className="boxrow">
                   {LOADS.filter((l) => l.boxes).map((l) => (
-                    <LoadOption key={`${l.bags}b`} bags={l.bags} boxes checked={f.bagCount === l.bags && f.boxes}
-                      onPick={() => setF((x) => ({ ...x, bagCount: l.bags, boxes: true }))} />
+                    <LoadOption key={`${l.bags}b`} bags={l.bags} boxes checked={!f.moveOut && f.bagCount === l.bags && f.boxes}
+                      onPick={() => setF((x) => ({ ...x, bagCount: l.bags, boxes: true, moveOut: false }))} />
                   ))}
                 </div>
+              </div>
+              <div className="moveout" data-on={f.moveOut}>
+                <div className="moveout-head">
+                  <label className="check" style={{ margin: 0 }}>
+                    <input
+                      type="checkbox" checked={f.moveOut}
+                      onChange={(e) => setF((x) => ({ ...x, moveOut: e.target.checked, bagCount: e.target.checked ? 6 : 1, boxes: e.target.checked ? x.boxes : false }))}
+                    />
+                    <span><b>Moving out?</b> Book a move-out cleanout: {PRICING.moveOutMinBags} to {PRICING.moveOutMaxBags} tied bags in one pickup.</span>
+                  </label>
+                </div>
+                {f.moveOut && (
+                  <>
+                    <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: ".75rem" }}>
+                      <div className="stepper" role="group" aria-label="Number of bags">
+                        <button type="button" aria-label="One fewer bag" disabled={f.bagCount <= PRICING.moveOutMinBags} onClick={() => setF((x) => ({ ...x, bagCount: Math.max(PRICING.moveOutMinBags, x.bagCount - 1) }))}>−</button>
+                        <output aria-live="polite">{f.bagCount} bags</output>
+                        <button type="button" aria-label="One more bag" disabled={f.bagCount >= PRICING.moveOutMaxBags} onClick={() => setF((x) => ({ ...x, bagCount: Math.min(PRICING.moveOutMaxBags, x.bagCount + 1) }))}>+</button>
+                      </div>
+                      <b>{money(totalFor(f.bagCount, f.boxes))}</b>
+                    </div>
+                    <label className="check" style={{ margin: 0 }}>
+                      <input type="checkbox" checked={f.boxes} onChange={(e) => setF((x) => ({ ...x, boxes: e.target.checked }))} />
+                      <span>Add up to {PRICING.maxBoxes} flattened boxes (+{money(PRICING.boxAddOnCents)})</span>
+                    </label>
+                    <p className="muted small" style={{ margin: 0 }}>Tied bags only, up to about 30 lb each. We can't take furniture, mattresses, appliances or loose items. Limited to 2 move-outs a night, so book early.</p>
+                  </>
+                )}
               </div>
               <p className="muted small">Standard kitchen bags, tied, up to about 30 lb each. Boxes must be flattened and stacked, up to {PRICING.maxBoxes}: {money(PRICING.boxAddOnCents)}, just like a bag ({money(totalFor(0, true))} on their own).</p>
             </div>
@@ -230,7 +260,7 @@ export function Book() {
             <div className="sum-row"><span>Night</span><b>{f.serviceDate ? formatDate(f.serviceDate, "day") : "Not chosen"}</b></div>
             <div className="sum-row"><span>Community</span><b>{property?.name ?? "Not chosen"}</b></div>
             <div className="sum-row"><span>Pickup fee</span><span>{money(PRICING.baseFeeCents)}</span></div>
-            {f.bagCount > 0 && <div className="sum-row"><span>{f.bagCount} bag{f.bagCount > 1 ? "s" : ""} × {money(PRICING.perBagCents)}</span><span>{money(PRICING.perBagCents * f.bagCount)}</span></div>}
+            {f.bagCount > 0 && <div className="sum-row"><span>{f.moveOut ? "Move-out, " : ""}{f.bagCount} bag{f.bagCount > 1 ? "s" : ""} × {money(PRICING.perBagCents)}</span><span>{money(PRICING.perBagCents * f.bagCount)}</span></div>}
             {f.boxes && <div className="sum-row"><span>Flattened boxes (up to {PRICING.maxBoxes})</span><span>{money(PRICING.boxAddOnCents)}</span></div>}
             <div className="sum-row sum-total"><span>Total</span><span>{money(totalFor(f.bagCount, f.boxes))}</span></div>
           </div>

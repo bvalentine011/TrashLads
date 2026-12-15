@@ -10,6 +10,9 @@ export const PRICING = {
   /** Up to 10 flattened cardboard boxes: +$3, like a bag. Boxes alone are $8 ($5 pickup fee + $3). */
   maxBoxes: 10,
   boxAddOnCents: 300,
+  /** Move-out cleanout: tied bags only (no furniture), same $5 + $3 a bag, 4 to 10 bags. */
+  moveOutMinBags: 4,
+  moveOutMaxBags: 10,
   /**
    * Sales tax is not calculated yet. Set this only after deciding, with an
    * accountant, whether trash valet service is taxable where you operate.
@@ -21,6 +24,8 @@ export const PRICING = {
 export const CAPACITY = {
   maxStopsPerNight: 300,
   maxBagsPerNight: 900, // 300 stops × up to 3 bags, so stops are the only real limit
+  /** Move-out cleanouts (4-10 bags) take truck space and time, so only this many a night. Owner's choice, Dec 14 2026. */
+  maxMoveOutsPerNight: 2,
 } as const;
 
 export const SCHEDULE = {
@@ -104,6 +109,8 @@ export const ROLES = {
 
 export const SITE = {
   url: "https://trashlads.com",
+  /** Business phone, shown in property reports. */
+  phone: "(910) 302-7346",
 } as const;
 
 export const EMAIL = {
