@@ -94,9 +94,14 @@ export function Home() {
 
       <section className="mission" aria-labelledby="mission-h">
         <h2 id="mission-h" className="sec-title">Our mission</h2>
+        <p className="mission-lead">Get your time back. Book it, set your bags out, and we'll take it from there.</p>
         <p>
-          Trash Lads is here for busy residents, seniors, people with disabilities, and anyone who'd rather skip the
-          walk to the dumpster after dark. We take it from your door, so you get your time back.
+          Trash Lads is here for busy families, seniors, people with disabilities, and anyone who'd rather skip the
+          walk to the dumpster after dark.
+        </p>
+        <p>
+          No more sending the kids out to the dumpster at night. Keep them inside, where they can help out around
+          the house instead.
         </p>
         <Link to="/book" className="btn btn-primary">Book a pickup</Link>
       </section>
