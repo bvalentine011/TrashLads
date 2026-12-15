@@ -257,9 +257,6 @@ export const PUSH_HELP: Record<PushStatus, string> = {
   "not-ready": "Device notifications are coming soon. You can turn on texts below.",
 };
 
-/** Text-message alerts for residents. Off: the owner doesn't offer them. */
-const TEXT_ALERTS = false;
-
 /** Push to this device (pickup updates and "nearby" heads-ups) and/or a text when the Trash Lad is at the customer's community. */
 function NearbyAlerts() {
   const { data, user } = useData();
@@ -332,8 +329,6 @@ function NearbyAlerts() {
             )}
           </div>
         </li>
-        {/* Text alerts are off for residents (owner's choice, Dec 15 2026). Set TEXT_ALERTS to true to bring the switch back. */}
-        {TEXT_ALERTS && (
         <li>
           <label className="toggle-row">
             <span className="toggle-text">
@@ -349,7 +344,6 @@ function NearbyAlerts() {
             />
           </label>
         </li>
-        )}
       </ul>
       {!phone && <p className="muted small">Add your mobile number above to get texts.</p>}
       {msg && <p className={msg.ok ? "note" : "alert"} role="status">{msg.text}</p>}
