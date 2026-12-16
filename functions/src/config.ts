@@ -125,7 +125,7 @@ export const EMAIL = {
 
 export const OWNER_ALERTS = {
   /** Who gets an email for every paid booking. */
-  emails: ["bvalentine011@gmail.com"],
+  emails: ["service@binporters.com", "bvalentine011@gmail.com"],
 } as const;
 
 export const PHOTOS = {
