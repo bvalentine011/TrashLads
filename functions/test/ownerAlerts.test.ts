@@ -33,7 +33,8 @@ describe("owner new-booking alerts", () => {
   it("emails and pushes the owner once when a booking is paid", async () => {
     const { d, sent, pushes } = deps();
     expect(await alertOwnerNewBooking(d, { status: "pending_payment" }, booking)).toEqual({ email: "sent", push: 1 });
-    expect(sent[0]).toMatchObject({ to: "bvalentine011@gmail.com", subject: "New pickup: Cassia Lane, Thursday, December 3" });
+    expect(sent.map((m) => m.to)).toEqual(["service@binporters.com", "bvalentine011@gmail.com"]);
+    expect(sent[0]).toMatchObject({ subject: "New pickup: Cassia Lane, Thursday, December 3" });
     expect(sent[0].text).toContain("Customer: Sam Rivera");
     expect(sent[0].text).toContain("Note: Gate 4412");
     expect(pushes[0]).toEqual({ tokens: ["owner-phone"], body: "Cassia Lane, Bldg 4, Unit 212, 2 bags, Thu, Dec 3, $14.00" });
