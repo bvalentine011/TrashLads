@@ -39,7 +39,7 @@ describe("owner new-booking alerts", () => {
     expect(sent[0].text).toContain("Note: Gate 4412");
     expect(pushes[0]).toEqual({ tokens: ["owner-phone"], body: "Cassia Lane, Bldg 4, Unit 212, 2 bags, Thu, Dec 3, $14.00" });
     expect((await alertOwnerNewBooking(d, { status: "pending_payment" }, booking)).email).toBe("duplicate");
-    expect(sent).toHaveLength(1);
+    expect(sent).toHaveLength(2); // still one per inbox after a repeat
   });
 
   it("ignores reschedules and other changes", async () => {
