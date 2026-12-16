@@ -10,6 +10,10 @@ on:
         type: choice
         options: [everything, website only]
         default: everything
+      only:
+        description: "Optional: deploy just these parts, e.g. functions:ownerNewBookingAlert (overrides 'what')"
+        type: string
+        default: ""
 
 concurrency: deploy
 permissions:
@@ -100,7 +104,19 @@ jobs:
           done
 
       - name: Deploy
-        run: npx -y firebase-tools@14 deploy ${{ inputs.what == 'website only' && '--only hosting' || '' }} --project "$PROJECT" --non-interactive --force
+        env:
+          ONLY: ${{ inputs.only }}
+          WHAT: ${{ inputs.what }}
+        run: |
+          # Deploying every function at once can hit Google's per-minute read limit; "only" deploys a few.
+          if [ -n "$ONLY" ]; then
+            case "$ONLY" in *[!A-Za-z0-9:,_-]*) echo "Unexpected characters in 'only'"; exit 1;; esac
+            npx -y firebase-tools@14 deploy --only "$ONLY" --project "$PROJECT" --non-interactive --force
+          elif [ "$WHAT" = "website only" ]; then
+            npx -y firebase-tools@14 deploy --only hosting --project "$PROJECT" --non-interactive --force
+          else
+            npx -y firebase-tools@14 deploy --project "$PROJECT" --non-interactive --force
+          fi
 
       - name: Let the website and Stripe reach the server functions
         # Owner's choice: keep the organization's domain-restricted sharing policy and turn
