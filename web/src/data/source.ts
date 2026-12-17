@@ -95,6 +95,10 @@ export interface DataSource {
   /** Removes a community from the owner's list and the booking page. Refused while it has upcoming pickups. */
   ownerDeleteProperty(id: string): Promise<void>;
 
+  // Visit counter
+  countVisit(source: import("./visits").VisitSource, returning: boolean): Promise<void>;
+  ownerVisits(days: number): Promise<import("./types").VisitDay[]>;
+
   // Property manager reports
   ownerGetPropertyContact(propertyId: string): Promise<{ name?: string; email?: string } | null>;
   ownerSavePropertyContact(propertyId: string, c: { name?: string; email?: string }): Promise<void>;

@@ -200,6 +200,9 @@ export function createFirebaseSource(): DataSource {
       throw new Error("Couldn't add that community. Try a slightly different name.");
     },
 
+    async countVisit(source, returning) { await call("countVisit", { source, returning }); },
+    async ownerVisits(days) { return (await call<{ days: import("./types").VisitDay[] }>("ownerGetVisits", { days })).days; },
+
     async ownerGetPropertyContact(id) {
       const s = await getDoc(doc(db, "propertyContacts", id));
       return s.exists() ? { name: s.get("managerName") ?? undefined, email: s.get("managerEmail") ?? undefined } : null;

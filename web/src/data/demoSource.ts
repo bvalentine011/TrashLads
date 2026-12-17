@@ -470,6 +470,18 @@ export function createDemoSource(): DataSource {
       PROPERTIES.push({ id, name: p.name.trim(), address: (p.address ?? "").trim(), placementStartMinutes: p.placementStartMinutes, enabled: p.enabled, approved: true, buildings: [] });
       return id;
     },
+    async countVisit() { /* demo: nothing to count */ },
+    async ownerVisits(days) {
+      owner();
+      await wait();
+      // Sample numbers so the screen can be seen in demo mode.
+      return Array.from({ length: Math.min(days, 10) }, (_, i) => {
+        const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
+        const v = [14, 9, 22, 6, 11, 3, 0, 8, 5, 2][i];
+        return { date: d, visitors: v, returning: Math.floor(v / 3), sources: { flyer: Math.ceil(v / 2), direct: Math.floor(v / 3), google: v - Math.ceil(v / 2) - Math.floor(v / 3) } };
+      });
+    },
+
     async ownerGetPropertyContact(id) {
       owner();
       return structuredClone(demoContacts.get(id) ?? null);

@@ -1,3 +1,4 @@
+import { useVisitCounter } from "../data/visits";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useEffect } from "react";
 import { useData } from "../data/DataContext";
@@ -8,6 +9,7 @@ export function Layout() {
   const { data, user } = useData();
   const { pathname } = useLocation();
   const { changed } = usePickupUpdates();
+  useVisitCounter();
   const updates = changed.size;
   useEffect(() => {
     window.scrollTo(0, 0);

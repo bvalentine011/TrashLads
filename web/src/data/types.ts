@@ -239,3 +239,11 @@ export interface RepeatPlanInput {
 export interface Features {
   repeatPickups: boolean;
 }
+
+/** One day's anonymous website visits (Eastern date). */
+export interface VisitDay {
+  date: string;
+  visitors: number;
+  returning: number;
+  sources: Partial<Record<import("./visits").VisitSource, number>>;
+}

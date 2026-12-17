@@ -19,6 +19,7 @@ import { announceNearby, type NearbyDeps } from "./services/nearby";
 import { alertCustomerPickupChange } from "./services/customerAlerts";
 import { alertOwnerNewBooking } from "./services/ownerAlerts";
 import { sendConfirmationIfNewlyConfirmed, sendPickedUpIfNewlyCompleted, sendPickupMovedIfMoved, sendRefundIfRefunded, sendRepeatDeclined, sendWelcome, type EmailDeps } from "./services/emails";
+import { countVisit as countVisitFn, ownerVisits } from "./services/visits";
 import { ownerPropertyReport, ownerSendPropertyReport as sendReport } from "./services/propertyReport";
 import { pauseRepeatPlan, removeRepeatHold, resumeRepeatPlan, runRepeatPickups, saveRepeatPlan, setRepeatHold, setRepeatSkip, startRepeatSetup, stopRepeatPlan } from "./services/repeat";
 import type { Booking, DiscountCode } from "./domain/types";
@@ -113,6 +114,16 @@ export const repeatPause = callable((ctx, caller) => pauseRepeatPlan(ctx, caller
 export const repeatResume = callable((ctx, caller) => resumeRepeatPlan(ctx, caller));
 export const repeatStop = callable((ctx, caller) => stopRepeatPlan(ctx, caller));
 export const repeatSkip = callable((ctx, caller, data) => setRepeatSkip(ctx, caller, data));
+/** Anonymous visit counter. No sign-in needed; App Check keeps out bots and scripts. */
+export const countVisit = onCall({ region, enforceAppCheck, invoker }, async (req) => {
+  try {
+    return await countVisitFn(context().ctx, req.data ?? {});
+  } catch (err) {
+    logger.error("countVisit failed", { error: (err as Error).message });
+    throw new HttpsError("internal", "Something went wrong.");
+  }
+});
+export const ownerGetVisits = callable((ctx, caller, data) => ownerVisits(ctx, caller, data));
 export const ownerGetPropertyReport = callable((ctx, caller, data) => ownerPropertyReport(ctx, caller, data));
 export const ownerSendPropertyReport = callable((ctx, caller, data) => sendReport(ctx, caller, data, emailDeps()), [RESEND_API_KEY]);
 export const repeatHold = callable((ctx, caller, data) => setRepeatHold(ctx, caller, data));

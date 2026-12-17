@@ -11,6 +11,10 @@ export interface Store {
   ownerClosedNights(): Promise<Record<string, string>>;
   /** Owner switch in Firestore settings/features. */
   repeatPickupsEnabled(): Promise<boolean>;
+  /** Adds one anonymous visit to a day's counters (visitStats/{date}). */
+  countVisit(date: string, source: string, returning: boolean): Promise<void>;
+  /** The latest n days of visit counters, newest first. */
+  listVisitDays(n: number): Promise<import("../services/visits").VisitDay[]>;
   /** Bookings with a service date from..to (YYYY-MM-DD, inclusive). */
   listBookingsBetween(from: string, to: string): Promise<Booking[]>;
   /** Owner-only contact for a community's property manager (propertyContacts/{id}). */

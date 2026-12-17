@@ -4,7 +4,7 @@ import { Dialog } from "../components/ui";
 import { useData } from "../data/DataContext";
 import { recentMonths, type PropertyReportResult } from "../data/propertyReport";
 import { easternNow, formatDate } from "../data/rules";
-import type { Property } from "../data/types";
+import type { Property, VisitDay } from "../data/types";
 
 /** Owner → Reports: a community's month, reviewed here, then emailed to its property manager. */
 export function OwnerReports() {
@@ -86,6 +86,9 @@ export function OwnerReports() {
         <Link to="/owner/communities" className="btn btn-outline btn-sm">Communities</Link>
       </div>
 
+      <VisitsCard />
+
+      <h2 className="sec-title" style={{ marginBottom: "-.5rem" }}>Community report</h2>
       <div className="grid2 report-pick">
         <div className="field">
           <label htmlFor="r-community">Community</label>
@@ -149,5 +152,65 @@ export function OwnerReports() {
         </div>
       </Dialog>
     </div>
+  );
+}
+
+const SOURCE_LABEL: Record<string, string> = {
+  flyer: "Flyer link", direct: "Typed in or QR code", google: "Google", facebook: "Facebook", instagram: "Instagram", nextdoor: "Nextdoor", other: "Other sites",
+};
+
+/** Anonymous website visits: how many browsers opened trashlads.com each day (yours aren't counted). */
+function VisitsCard() {
+  const { data } = useData();
+  const [days, setDays] = useState<VisitDay[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => { data.ownerVisits(30).then(setDays).catch((e) => setError((e as Error).message)); }, [data]);
+
+  // Fill in days with no visits so the last 14 days always show.
+  const today = easternNow().date;
+  const byDate = new Map((days ?? []).map((d) => [d.date, d]));
+  const last14 = Array.from({ length: 14 }, (_, i) => {
+    const t = new Date(`${today}T12:00:00Z`);
+    t.setUTCDate(t.getUTCDate() - i);
+    const date = t.toISOString().slice(0, 10);
+    return byDate.get(date) ?? { date, visitors: 0, returning: 0, sources: {} };
+  });
+  const week = last14.slice(0, 7);
+  const weekTotal = week.reduce((n, d) => n + d.visitors, 0);
+  const weekSources = new Map<string, number>();
+  for (const d of week) for (const [k, v] of Object.entries(d.sources)) weekSources.set(k, (weekSources.get(k) ?? 0) + (v ?? 0));
+  const max = Math.max(1, ...last14.map((d) => d.visitors));
+
+  return (
+    <section className="card pad" aria-labelledby="visits-h">
+      <h2 id="visits-h" className="sec-title">Website visits</h2>
+      <p className="muted small" style={{ margin: ".3rem 0 1rem" }}>How many phones and computers opened trashlads.com each day. Each is counted once a day; your own devices aren't counted.</p>
+      {error && <p className="alert" role="alert">{error}</p>}
+      {!days && !error && <p className="muted">Loading…</p>}
+      {days && (
+        <>
+          <dl className="report-stats" style={{ marginBottom: "1rem" }}>
+            <div><dt>Today</dt><dd>{last14[0].visitors}</dd></div>
+            <div><dt>Last 7 days</dt><dd>{weekTotal}</dd></div>
+            <div><dt>Came back again (7 days)</dt><dd>{week.reduce((n, d) => n + d.returning, 0)}</dd></div>
+          </dl>
+          {weekSources.size > 0 && (
+            <p className="small" style={{ marginBottom: ".8rem" }}>
+              <b>Where they came from (7 days):</b>{" "}
+              {[...weekSources.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${SOURCE_LABEL[k] ?? k} ${v}`).join(", ")}
+            </p>
+          )}
+          <ul className="visit-bars" aria-label="Visitors per day, last 14 days">
+            {last14.map((d) => (
+              <li key={d.date}>
+                <span className="vb-date">{formatDate(d.date, "short")}</span>
+                <span className="vb-track" aria-hidden><span className="vb-fill" style={{ width: `${(d.visitors / max) * 100}%` }} /></span>
+                <span className="vb-n">{d.visitors}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }

@@ -28,6 +28,15 @@ export class MemoryStore implements Store {
 
   closedNights: Record<string, string> = {};
   repeatOn = true;
+  visits = new Map<string, { date: string; visitors: number; returning: number; sources: Record<string, number> }>();
+  async countVisit(date: string, source: string, returning: boolean) {
+    const v = this.visits.get(date) ?? { date, visitors: 0, returning: 0, sources: {} };
+    v.visitors++;
+    if (returning) v.returning++;
+    v.sources[source] = (v.sources[source] ?? 0) + 1;
+    this.visits.set(date, v);
+  }
+  async listVisitDays(n: number) { return [...this.visits.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, n).map(clone); }
   contacts = new Map<string, PropertyContact>();
   async listBookingsBetween(from: string, to: string) { return [...this.bookings.values()].filter((b) => b.serviceDate >= from && b.serviceDate <= to).map(clone); }
   async getPropertyContact(id: string) { return clone(this.contacts.get(id) ?? null); }

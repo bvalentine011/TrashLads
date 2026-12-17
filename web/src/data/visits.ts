@@ -1,0 +1,59 @@
+/**
+ * Anonymous visit counter. Each browser is counted once per day, with where it came from.
+ * Nothing about the visitor is sent: only "a visit", its source, and whether this browser came before.
+ * The owner's own devices are never counted.
+ */
+import { useEffect } from "react";
+import { useData } from "./DataContext";
+import { easternNow } from "./rules";
+
+export type VisitSource = "direct" | "flyer" | "google" | "facebook" | "instagram" | "nextdoor" | "other";
+
+const DAY_KEY = "tl_visit_day";
+const SEEN_KEY = "tl_visit_seen";
+const OWNER_KEY = "tl_owner_device";
+
+function store(): Storage | null {
+  try { return window.localStorage; } catch { return null; }
+}
+
+/** Where this visit came from: ?src=flyer (or utm_source) first, then the page that linked here. */
+export function visitSource(search: string, referrer: string): VisitSource {
+  const p = new URLSearchParams(search);
+  const tag = (p.get("src") ?? p.get("utm_source") ?? "").toLowerCase();
+  if (tag) {
+    if (["flyer", "qr", "door"].includes(tag)) return "flyer";
+    if (["facebook", "fb"].includes(tag)) return "facebook";
+    if (["instagram", "ig"].includes(tag)) return "instagram";
+    if (["google", "nextdoor"].includes(tag)) return tag as VisitSource;
+    return "other";
+  }
+  if (!referrer) return "direct";
+  let host = "";
+  try { host = new URL(referrer).hostname; } catch { return "other"; }
+  if (host.endsWith("trashlads.com")) return "direct";
+  if (/(^|\.)google\./.test(host)) return "google";
+  if (/facebook\.com$|fb\.com$|fb\.me$/.test(host)) return "facebook";
+  if (/instagram\.com$/.test(host)) return "instagram";
+  if (/nextdoor\.com$/.test(host)) return "nextdoor";
+  return "other";
+}
+
+/** Counts this browser's visit once per day, after sign-in is known (the owner is skipped). */
+export function useVisitCounter() {
+  const { data, user, ready } = useData();
+  useEffect(() => {
+    const ls = store();
+    if (user?.isOwner) ls?.setItem(OWNER_KEY, "1");
+    if (!ready || !ls || user?.isOwner || ls.getItem(OWNER_KEY)) return;
+    const today = easternNow().date;
+    if (ls.getItem(DAY_KEY) === today) return;
+    ls.setItem(DAY_KEY, today);
+    const returning = ls.getItem(SEEN_KEY) === "1";
+    ls.setItem(SEEN_KEY, "1");
+    data.countVisit(visitSource(window.location.search, document.referrer), returning).catch(() => {
+      // Counting is best effort; try again on the next open.
+      ls.removeItem(DAY_KEY);
+    });
+  }, [data, user, ready]);
+}

@@ -154,3 +154,16 @@ describe("property report", () => {
     expect(t.store.contacts.get("sample-commons")!.reportsSent?.["2026-11"]).toBeTruthy();
   });
 });
+
+describe("visit counter", () => {
+  it("counts anonymous visits per Eastern day by source, and only the owner reads them", async () => {
+    const { countVisit, ownerVisits } = await import("../src/services/visits");
+    const t = setup(new Date("2026-12-17T03:30:00Z")); // 10:30 PM Dec 16 Eastern
+    await countVisit(t.ctx, { source: "flyer" });
+    await countVisit(t.ctx, { source: "direct", returning: true });
+    await countVisit(t.ctx, { source: "<script>" });
+    const days = (await ownerVisits(t.ctx, t.owner, {})).days;
+    expect(days).toEqual([{ date: "2026-12-16", visitors: 3, returning: 1, sources: { flyer: 1, direct: 1, other: 1 } }]);
+    await expect(ownerVisits(t.ctx, t.resident, {})).rejects.toMatchObject({ code: "permission-denied" });
+  });
+});

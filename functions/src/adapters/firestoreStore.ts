@@ -61,6 +61,21 @@ export class FirestoreStore implements Store {
     await this.db.collection("propertyContacts").doc(propertyId).set({ reportsSent: { [month]: atIso } }, { merge: true });
   }
 
+  async countVisit(date: string, source: string, returning: boolean): Promise<void> {
+    await this.db.collection("visitStats").doc(date).set(
+      { date, visitors: FieldValue.increment(1), ...(returning ? { returning: FieldValue.increment(1) } : {}), sources: { [source]: FieldValue.increment(1) } },
+      { merge: true },
+    );
+  }
+
+  async listVisitDays(n: number) {
+    const q = await this.db.collection("visitStats").orderBy("date", "desc").limit(n).get();
+    return q.docs.map((d) => {
+      const v = d.data();
+      return { date: v.date as string, visitors: (v.visitors as number) ?? 0, returning: (v.returning as number) ?? 0, sources: (v.sources as Record<string, number>) ?? {} };
+    });
+  }
+
   async repeatPickupsEnabled(): Promise<boolean> {
     const s = await this.db.collection("settings").doc("features").get();
     return s.get("repeatPickups") === true;
