@@ -37,6 +37,15 @@ jobs:
             "resource.type=\"cloud_run_revision\" AND httpRequest.requestUrl:* AND timestamp>=\"$(date -u -d "-${MINUTES:-60} min" +%Y-%m-%dT%H:%M:%SZ)\"" \
             --project trash-lads-4391d --limit 60 --order asc \
             --format='value(timestamp, resource.labels.service_name, httpRequest.status, httpRequest.latency)'
+          echo "---- activity by function (people using the app; scheduled jobs left out) ----"
+          gcloud logging read \
+            "resource.type=\"cloud_run_revision\" AND httpRequest.requestUrl:* AND NOT resource.labels.service_name=(\"releaseunpaidholds\" OR \"purgeoldphotos\" OR \"bookrepeatpickups\") AND timestamp>=\"$(date -u -d "-${MINUTES:-60} min" +%Y-%m-%dT%H:%M:%SZ)\"" \
+            --project trash-lads-4391d --limit 2000 \
+            --format='value(resource.labels.service_name, httpRequest.status)' | sort | uniq -c | sort -rn | head -40
+          echo "---- key errors (functions that couldn't start) ----"
+          gcloud logging read \
+            "resource.type=\"cloud_run_revision\" AND textPayload:\"DESTROYED state\" AND timestamp>=\"$(date -u -d "-${MINUTES:-60} min" +%Y-%m-%dT%H:%M:%SZ)\"" \
+            --project trash-lads-4391d --limit 500 --format='value(resource.labels.service_name)' | sort | uniq -c
           echo "---- emails ----"
           gcloud logging read \
             "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=(\"welcomeemail\" OR \"bookingconfirmedemail\" OR \"pickupcompletedemail\") AND timestamp>=\"$(date -u -d "-${MINUTES:-60} min" +%Y-%m-%dT%H:%M:%SZ)\"" \
