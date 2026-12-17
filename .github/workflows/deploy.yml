@@ -93,14 +93,23 @@ jobs:
           TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
           TWILIO_FROM: ${{ secrets.TWILIO_FROM }}
         run: |
-          printf '%s' "$STRIPE_SECRET_KEY" | npx -y firebase-tools@14 functions:secrets:set STRIPE_SECRET_KEY --data-file=- --project "$PROJECT" --non-interactive
+          # Only store a new copy when a key actually changed. Every new copy makes Firebase delete the
+          # old one, and any function a failed deploy didn't update would then lose its key and stop.
+          store() {
+            local name="$1" value="$2"
+            local current
+            current=$(gcloud secrets versions access latest --secret "$name" --project "$PROJECT" 2>/dev/null || true)
+            if [ "$current" = "$value" ]; then echo "$name unchanged"; return; fi
+            printf '%s' "$value" | npx -y firebase-tools@14 functions:secrets:set "$name" --data-file=- --project "$PROJECT" --non-interactive
+          }
+          store STRIPE_SECRET_KEY "$STRIPE_SECRET_KEY"
           # The webhook secret only exists after the first deploy; a placeholder lets that deploy go through.
-          printf '%s' "${STRIPE_WEBHOOK_SECRET:-whsec_not_set_yet}" | npx -y firebase-tools@14 functions:secrets:set STRIPE_WEBHOOK_SECRET --data-file=- --project "$PROJECT" --non-interactive
+          store STRIPE_WEBHOOK_SECRET "${STRIPE_WEBHOOK_SECRET:-whsec_not_set_yet}"
           # Welcome and confirmation emails are skipped (not failed) until a real Resend key is added.
-          printf '%s' "${RESEND_API_KEY:-re_not_set_yet}" | npx -y firebase-tools@14 functions:secrets:set RESEND_API_KEY --data-file=- --project "$PROJECT" --non-interactive
+          store RESEND_API_KEY "${RESEND_API_KEY:-re_not_set_yet}"
           # "I'm in the area" texts are skipped (not failed) until Twilio is set up.
           for k in TWILIO_ACCOUNT_SID TWILIO_AUTH_TOKEN TWILIO_FROM; do
-            printf '%s' "${!k:-not_set_yet}" | npx -y firebase-tools@14 functions:secrets:set "$k" --data-file=- --project "$PROJECT" --non-interactive
+            store "$k" "${!k:-not_set_yet}"
           done
 
       - name: Deploy
@@ -115,7 +124,19 @@ jobs:
           elif [ "$WHAT" = "website only" ]; then
             npx -y firebase-tools@14 deploy --only hosting --project "$PROJECT" --non-interactive --force
           else
-            npx -y firebase-tools@14 deploy --project "$PROJECT" --non-interactive --force
+            # Everything else first, then the server functions 8 at a time with a pause between,
+            # so Google's per-minute limit isn't hit (about 50 functions).
+            npx -y firebase-tools@14 deploy --except functions --project "$PROJECT" --non-interactive --force
+            fns=$(grep -oE '^export const [A-Za-z0-9_]+' functions/src/index.ts | awk '{print $3}')
+            batch=""; n=0
+            for f in $fns; do
+              batch="${batch:+$batch,}functions:$f"; n=$((n+1))
+              if [ $n -eq 8 ]; then
+                npx -y firebase-tools@14 deploy --only "$batch" --project "$PROJECT" --non-interactive --force
+                batch=""; n=0; sleep 45
+              fi
+            done
+            if [ -n "$batch" ]; then npx -y firebase-tools@14 deploy --only "$batch" --project "$PROJECT" --non-interactive --force; fi
           fi
 
       - name: Let the website and Stripe reach the server functions
