@@ -115,7 +115,7 @@ export const repeatResume = callable((ctx, caller) => resumeRepeatPlan(ctx, call
 export const repeatStop = callable((ctx, caller) => stopRepeatPlan(ctx, caller));
 export const repeatSkip = callable((ctx, caller, data) => setRepeatSkip(ctx, caller, data));
 /** Anonymous visit counter. No sign-in needed; App Check keeps out bots and scripts. */
-export const countVisit = onCall({ region, enforceAppCheck, invoker }, async (req) => {
+export const countVisit = onCall({ region, secrets, enforceAppCheck, invoker }, async (req) => {
   try {
     return await countVisitFn(context().ctx, req.data ?? {});
   } catch (err) {
