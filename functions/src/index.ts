@@ -123,6 +123,29 @@ export const countVisit = onCall({ region, secrets, enforceAppCheck, invoker }, 
     throw new HttpsError("internal", "Something went wrong.");
   }
 });
+/**
+ * Visit counter, sent from the page with navigator.sendBeacon to trashlads.com/api/visit (same site,
+ * through a Hosting rewrite), so it still arrives when someone closes the page right away. Anonymous counts
+ * only; requests from other sites are ignored.
+ */
+export const visitBeacon = onRequest({ region, secrets, invoker, memory: "256MiB", maxInstances: 5 }, async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const origin = String(req.get("origin") ?? "");
+  const host = String(req.get("x-forwarded-host") ?? req.get("host") ?? "");
+  const okSite = (s: string) => /^(https:\/\/)?(www\.)?trashlads\.com$|^(https:\/\/)?trash-lads-4391d\.(web\.app|firebaseapp\.com)$/.test(s);
+  if (req.method !== "POST" || (origin && !okSite(origin)) || (!origin && !okSite(host))) {
+    res.status(204).end();
+    return;
+  }
+  try {
+    const raw = typeof req.body === "string" ? req.body : req.rawBody?.toString("utf8") ?? "";
+    const body = raw.length <= 200 ? (JSON.parse(raw || "{}") as unknown) : {};
+    await countVisitFn(context().ctx, body);
+  } catch (err) {
+    logger.warn("visit not counted", { error: (err as Error).message });
+  }
+  res.status(204).end();
+});
 export const ownerGetVisits = callable((ctx, caller, data) => ownerVisits(ctx, caller, data));
 export const ownerGetPropertyReport = callable((ctx, caller, data) => ownerPropertyReport(ctx, caller, data));
 export const ownerSendPropertyReport = callable((ctx, caller, data) => sendReport(ctx, caller, data, emailDeps()), [RESEND_API_KEY]);

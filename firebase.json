@@ -8,6 +8,10 @@
     ],
     "rewrites": [
       {
+        "source": "/api/visit",
+        "function": { "functionId": "visitBeacon", "region": "us-east1" }
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }

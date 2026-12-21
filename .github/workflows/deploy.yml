@@ -147,7 +147,7 @@ jobs:
           for fn in acceptTerms previewDiscountCode deleteMyAccount ownerAnnounceNearby savePushToken removePushToken getCheckoutSetup startBookingPayment cancelMyBooking rescheduleMyPickup requestRefund ownerReviewRefund \
                     ownerIssueRefund startSaveCard listMyCards removeMyCard ownerSetStatus ownerStartNight stripeWebhook reviewMyPickup ownerSetReview \
                     repeatStartSetup repeatSave repeatPause repeatResume repeatStop repeatSkip \
-                    repeatHold repeatRemoveHold ownerGetPropertyReport ownerSendPropertyReport countVisit ownerGetVisits; do
+                    repeatHold repeatRemoveHold ownerGetPropertyReport ownerSendPropertyReport countVisit ownerGetVisits visitBeacon; do
             svc=$(echo "$fn" | tr '[:upper:]' '[:lower:]')
             gcloud run services update "$svc" --region us-east1 --project "$PROJECT" --no-invoker-iam-check --quiet >/dev/null
             echo "reachable: $fn"
