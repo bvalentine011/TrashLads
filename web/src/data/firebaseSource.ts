@@ -203,6 +203,7 @@ export function createFirebaseSource(): DataSource {
     },
 
     async countVisit(source, returning) { await call("countVisit", { source, returning }); },
+    async ownerUndoVisit(date, source, returning) { await call("ownerUndoVisit", { date, source, returning }); },
     async ownerVisits(days) { return (await call<{ days: import("./types").VisitDay[] }>("ownerGetVisits", { days })).days; },
 
     async ownerGetPropertyContact(id) {

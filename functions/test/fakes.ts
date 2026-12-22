@@ -36,6 +36,13 @@ export class MemoryStore implements Store {
     v.sources[source] = (v.sources[source] ?? 0) + 1;
     this.visits.set(date, v);
   }
+  async uncountVisit(date: string, source: string, returning: boolean) {
+    const v = this.visits.get(date);
+    if (!v) return;
+    v.visitors = Math.max(0, v.visitors - 1);
+    if (returning) v.returning = Math.max(0, v.returning - 1);
+    v.sources[source] = Math.max(0, (v.sources[source] ?? 0) - 1);
+  }
   async listVisitDays(n: number) { return [...this.visits.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, n).map(clone); }
   contacts = new Map<string, PropertyContact>();
   async listBookingsBetween(from: string, to: string) { return [...this.bookings.values()].filter((b) => b.serviceDate >= from && b.serviceDate <= to).map(clone); }

@@ -471,6 +471,7 @@ export function createDemoSource(): DataSource {
       return id;
     },
     async countVisit() { /* demo: nothing to count */ },
+    async ownerUndoVisit() { /* demo: nothing to count */ },
     async ownerVisits(days) {
       owner();
       await wait();

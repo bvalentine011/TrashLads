@@ -19,7 +19,7 @@ import { announceNearby, type NearbyDeps } from "./services/nearby";
 import { alertCustomerPickupChange } from "./services/customerAlerts";
 import { alertOwnerNewBooking } from "./services/ownerAlerts";
 import { sendConfirmationIfNewlyConfirmed, sendPickedUpIfNewlyCompleted, sendPickupMovedIfMoved, sendRefundIfRefunded, sendRepeatDeclined, sendWelcome, type EmailDeps } from "./services/emails";
-import { countVisit as countVisitFn, ownerVisits } from "./services/visits";
+import { countVisit as countVisitFn, ownerUndoVisit as undoVisit, ownerVisits } from "./services/visits";
 import { ownerPropertyReport, ownerSendPropertyReport as sendReport } from "./services/propertyReport";
 import { pauseRepeatPlan, removeRepeatHold, resumeRepeatPlan, runRepeatPickups, saveRepeatPlan, setRepeatHold, setRepeatSkip, startRepeatSetup, stopRepeatPlan } from "./services/repeat";
 import type { Booking, DiscountCode } from "./domain/types";
@@ -147,6 +147,7 @@ export const visitBeacon = onRequest({ region, secrets, invoker, memory: "256MiB
   res.status(204).end();
 });
 export const ownerGetVisits = callable((ctx, caller, data) => ownerVisits(ctx, caller, data));
+export const ownerUndoVisit = callable((ctx, caller, data) => undoVisit(ctx, caller, data));
 export const ownerGetPropertyReport = callable((ctx, caller, data) => ownerPropertyReport(ctx, caller, data));
 export const ownerSendPropertyReport = callable((ctx, caller, data) => sendReport(ctx, caller, data, emailDeps()), [RESEND_API_KEY]);
 export const repeatHold = callable((ctx, caller, data) => setRepeatHold(ctx, caller, data));

@@ -26,6 +26,16 @@ export async function countVisit(ctx: Ctx, raw: unknown): Promise<{ ok: true }> 
   return { ok: true };
 }
 
+/** The owner's device was counted before they signed in today: take that one visit back off. */
+export async function ownerUndoVisit(ctx: Ctx, caller: Caller, raw: unknown): Promise<{ ok: true }> {
+  if (!caller.isOwner) throw new AppError("permission-denied", "Only the owner can do this.");
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const source: VisitSource = (VISIT_SOURCES as readonly string[]).includes(r.source as string) ? (r.source as VisitSource) : "other";
+  const date = typeof r.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : easternNow(ctx.now()).date;
+  await ctx.store.uncountVisit(date, source, r.returning === true);
+  return { ok: true };
+}
+
 export async function ownerVisits(ctx: Ctx, caller: Caller, raw: unknown): Promise<{ days: VisitDay[] }> {
   if (!caller.isOwner) throw new AppError("permission-denied", "Only the owner can do this.");
   const n = Math.min(90, Math.max(1, Number((raw as { days?: number })?.days) || 30));

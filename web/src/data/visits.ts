@@ -12,6 +12,8 @@ export type VisitSource = "direct" | "flyer" | "google" | "facebook" | "instagra
 const DAY_KEY = "tl_visit_day";
 const SEEN_KEY = "tl_visit_seen";
 const OWNER_KEY = "tl_owner_device";
+/** What this browser sent today ({date, source, returning}), so it can be taken back if it turns out to be the owner. */
+const SENT_KEY = "tl_visit_sent";
 
 function store(): Storage | null {
   try { return window.localStorage; } catch { return null; }
@@ -41,17 +43,30 @@ export function visitSource(search: string, referrer: string): VisitSource {
 
 /** Counts this browser's visit once per day, after sign-in is known (the owner is skipped). */
 export function useVisitCounter() {
-  const { user, ready } = useData();
+  const { data, user, ready } = useData();
   useEffect(() => {
     const ls = store();
-    if (user?.isOwner) ls?.setItem(OWNER_KEY, "1");
+    if (user?.isOwner && ls) {
+      ls.setItem(OWNER_KEY, "1");
+      // Opened the site signed out earlier today, then signed in as the owner: take that visit back.
+      const sent = ls.getItem(SENT_KEY);
+      if (sent) {
+        ls.removeItem(SENT_KEY);
+        try {
+          const v = JSON.parse(sent) as { date: string; source: VisitSource; returning: boolean };
+          data.ownerUndoVisit(v.date, v.source, v.returning).catch(() => {});
+        } catch { /* ignore */ }
+      }
+    }
     if (!ready || !ls || user?.isOwner || ls.getItem(OWNER_KEY)) return;
     const today = easternNow().date;
     if (ls.getItem(DAY_KEY) === today) return;
     ls.setItem(DAY_KEY, today);
     const returning = ls.getItem(SEEN_KEY) === "1";
     ls.setItem(SEEN_KEY, "1");
-    const payload = JSON.stringify({ source: visitSource(window.location.search, document.referrer), returning });
+    const source = visitSource(window.location.search, document.referrer);
+    const payload = JSON.stringify({ source, returning });
+    ls.setItem(SENT_KEY, JSON.stringify({ date: today, source, returning }));
     if (import.meta.env.VITE_DEMO_MODE === "true") return;
     // sendBeacon still delivers if the page is closed right away; same site, so no extra checks first.
     let sent = false;
@@ -60,5 +75,5 @@ export function useVisitCounter() {
       fetch("/api/visit", { method: "POST", body: payload, keepalive: true, headers: { "Content-Type": "text/plain" } })
         .catch(() => ls.removeItem(DAY_KEY));
     }
-  }, [user, ready]);
+  }, [data, user, ready]);
 }

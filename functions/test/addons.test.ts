@@ -165,5 +165,10 @@ describe("visit counter", () => {
     const days = (await ownerVisits(t.ctx, t.owner, {})).days;
     expect(days).toEqual([{ date: "2026-12-16", visitors: 3, returning: 1, sources: { flyer: 1, direct: 1, other: 1 } }]);
     await expect(ownerVisits(t.ctx, t.resident, {})).rejects.toMatchObject({ code: "permission-denied" });
+    // The owner's own device, counted before they signed in, comes back off.
+    const { ownerUndoVisit } = await import("../src/services/visits");
+    await ownerUndoVisit(t.ctx, t.owner, { source: "flyer", date: "2026-12-16" });
+    expect((await ownerVisits(t.ctx, t.owner, {})).days[0]).toMatchObject({ visitors: 2, sources: { flyer: 0 } });
+    await expect(ownerUndoVisit(t.ctx, t.resident, { source: "direct" })).rejects.toMatchObject({ code: "permission-denied" });
   });
 });

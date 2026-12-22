@@ -13,6 +13,8 @@ export interface Store {
   repeatPickupsEnabled(): Promise<boolean>;
   /** Adds one anonymous visit to a day's counters (visitStats/{date}). */
   countVisit(date: string, source: string, returning: boolean): Promise<void>;
+  /** Takes one visit back off a day (never below zero). */
+  uncountVisit(date: string, source: string, returning: boolean): Promise<void>;
   /** The latest n days of visit counters, newest first. */
   listVisitDays(n: number): Promise<import("../services/visits").VisitDay[]>;
   /** Bookings with a service date from..to (YYYY-MM-DD, inclusive). */

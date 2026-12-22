@@ -68,6 +68,21 @@ export class FirestoreStore implements Store {
     );
   }
 
+  async uncountVisit(date: string, source: string, returning: boolean): Promise<void> {
+    const ref = this.db.collection("visitStats").doc(date);
+    await this.db.runTransaction(async (tx) => {
+      const s = await tx.get(ref);
+      if (!s.exists) return;
+      const v = s.data() as { visitors?: number; returning?: number; sources?: Record<string, number> };
+      const dec = (n?: number) => Math.max(0, (n ?? 0) - 1);
+      tx.set(ref, {
+        visitors: dec(v.visitors),
+        ...(returning ? { returning: dec(v.returning) } : {}),
+        sources: { ...(v.sources ?? {}), [source]: dec(v.sources?.[source]) },
+      }, { merge: true });
+    });
+  }
+
   async listVisitDays(n: number) {
     const q = await this.db.collection("visitStats").orderBy("date", "desc").limit(n).get();
     return q.docs.map((d) => {

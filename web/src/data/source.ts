@@ -98,6 +98,7 @@ export interface DataSource {
   // Visit counter
   countVisit(source: import("./visits").VisitSource, returning: boolean): Promise<void>;
   ownerVisits(days: number): Promise<import("./types").VisitDay[]>;
+  ownerUndoVisit(date: string, source: import("./visits").VisitSource, returning: boolean): Promise<void>;
 
   // Property manager reports
   ownerGetPropertyContact(propertyId: string): Promise<{ name?: string; email?: string } | null>;
