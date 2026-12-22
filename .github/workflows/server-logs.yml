@@ -55,6 +55,11 @@ jobs:
           for s in STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET RESEND_API_KEY; do
             echo "$s: $(gcloud secrets versions list "$s" --project trash-lads-4391d --filter='state=ENABLED' --format='value(name)' | wc -l) enabled, $(gcloud secrets versions list "$s" --project trash-lads-4391d --filter='state=DISABLED' --format='value(name)' | wc -l) disabled, $(gcloud secrets versions list "$s" --project trash-lads-4391d --filter='state=DESTROYED' --format='value(name)' | wc -l) destroyed"
           done
+          echo "---- website visits by day (anonymous counts) ----"
+          curl -s -X POST -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "Content-Type: application/json" \
+            "https://firestore.googleapis.com/v1/projects/trash-lads-4391d/databases/(default)/documents:runQuery" \
+            -d '{"structuredQuery":{"from":[{"collectionId":"visitStats"}],"orderBy":[{"field":{"fieldPath":"date"},"direction":"DESCENDING"}],"limit":14}}' \
+            | jq -r '.[] | select(.document) | .document.fields | "\(.date.stringValue)  visitors=\(.visitors.integerValue // 0)  returning=\(.returning.integerValue // 0)  sources=\((.sources.mapValue.fields // {}) | to_entries | map("\(.key):\(.value.integerValue)") | join(","))"' || echo "couldn't read"
           echo "---- terms acceptances (by version and type) ----"
           TOKEN=$(gcloud auth print-access-token)
           curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
