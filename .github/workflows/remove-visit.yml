@@ -1,0 +1,46 @@
+# Takes one visit off a day's website visit count (for example, the owner's own visit).
+# Actions → Remove one visit → Run workflow.
+name: Remove one visit
+
+on:
+  workflow_dispatch:
+    inputs:
+      date:
+        description: Day (YYYY-MM-DD, Eastern)
+        required: true
+      source:
+        description: Source to take it from (direct, flyer, google, facebook, instagram, nextdoor, other)
+        default: direct
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  remove:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sign in to Google Cloud (keyless, via GitHub's identity)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/28653610924/locations/global/workloadIdentityPools/github/providers/trashlads-repo
+          service_account: github-deployer@trash-lads-4391d.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Take one visit off
+        env:
+          DAY: ${{ inputs.date }}
+          SRC: ${{ inputs.source }}
+        run: |
+          echo "$DAY" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' || { echo "Bad date"; exit 1; }
+          echo "$SRC" | grep -Eq '^(direct|flyer|google|facebook|instagram|nextdoor|other)$' || { echo "Bad source"; exit 1; }
+          BASE="https://firestore.googleapis.com/v1/projects/trash-lads-4391d/databases/(default)/documents"
+          AUTH="Authorization: Bearer $(gcloud auth print-access-token)"
+          DOC=$(curl -s -H "$AUTH" "$BASE/visitStats/$DAY")
+          V=$(echo "$DOC" | jq -r '.fields.visitors.integerValue // "0"')
+          S=$(echo "$DOC" | jq -r --arg s "$SRC" '.fields.sources.mapValue.fields[$s].integerValue // "0"')
+          echo "Before: visitors=$V $SRC=$S"
+          if [ "$V" -lt 1 ] || [ "$S" -lt 1 ]; then echo "Nothing to remove"; exit 0; fi
+          curl -s -X POST -H "$AUTH" -H "Content-Type: application/json" \
+            "https://firestore.googleapis.com/v1/projects/trash-lads-4391d/databases/(default)/documents:commit" \
+            -d "{\"writes\":[{\"transform\":{\"document\":\"projects/trash-lads-4391d/databases/(default)/documents/visitStats/$DAY\",\"fieldTransforms\":[{\"fieldPath\":\"visitors\",\"increment\":{\"integerValue\":\"-1\"}},{\"fieldPath\":\"sources.$SRC\",\"increment\":{\"integerValue\":\"-1\"}}]}}]}" >/dev/null
+          curl -s -H "$AUTH" "$BASE/visitStats/$DAY" | jq -r --arg s "$SRC" '"After: visitors=\(.fields.visitors.integerValue) \($s)=\(.fields.sources.mapValue.fields[$s].integerValue)"'
