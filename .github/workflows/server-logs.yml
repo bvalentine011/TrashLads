@@ -42,6 +42,11 @@ jobs:
             "resource.type=\"cloud_run_revision\" AND httpRequest.requestUrl:* AND NOT resource.labels.service_name=(\"releaseunpaidholds\" OR \"purgeoldphotos\" OR \"bookrepeatpickups\") AND timestamp>=\"$(date -u -d "-${MINUTES:-60} min" +%Y-%m-%dT%H:%M:%SZ)\"" \
             --project trash-lads-4391d --limit 2000 \
             --format='value(resource.labels.service_name, httpRequest.status)' | sort | uniq -c | sort -rn | head -40
+          echo "---- visit times (Eastern) ----"
+          gcloud logging read \
+            "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"visitbeacon\" AND httpRequest.requestMethod=\"POST\" AND timestamp>=\"$(date -u -d "-${MINUTES:-60} min" +%Y-%m-%dT%H:%M:%SZ)\"" \
+            --project trash-lads-4391d --limit 100 \
+            --format='value(timestamp)' | while read -r t; do TZ=America/New_York date -d "$t" '+%a %b %d  %I:%M %p'; done
           echo "---- key errors (functions that couldn't start) ----"
           gcloud logging read \
             "resource.type=\"cloud_run_revision\" AND textPayload:\"DESTROYED state\" AND timestamp>=\"$(date -u -d "-${MINUTES:-60} min" +%Y-%m-%dT%H:%M:%SZ)\"" \
