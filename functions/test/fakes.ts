@@ -28,9 +28,10 @@ export class MemoryStore implements Store {
 
   closedNights: Record<string, string> = {};
   repeatOn = true;
-  visits = new Map<string, { date: string; visitors: number; returning: number; sources: Record<string, number> }>();
-  async countVisit(date: string, source: string, returning: boolean) {
-    const v = this.visits.get(date) ?? { date, visitors: 0, returning: 0, sources: {} };
+  visits = new Map<string, { date: string; visitors: number; returning: number; sources: Record<string, number>; devices?: Record<string, number> }>();
+  async countVisit(date: string, source: string, returning: boolean, device?: "phone" | "computer") {
+    const v: { date: string; visitors: number; returning: number; sources: Record<string, number>; devices?: Record<string, number> } = this.visits.get(date) ?? { date, visitors: 0, returning: 0, sources: {} };
+    if (device) v.devices = { ...(v.devices ?? {}), [device]: (v.devices?.[device] ?? 0) + 1 };
     v.visitors++;
     if (returning) v.returning++;
     v.sources[source] = (v.sources[source] ?? 0) + 1;

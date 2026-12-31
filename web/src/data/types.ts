@@ -246,4 +246,6 @@ export interface VisitDay {
   visitors: number;
   returning: number;
   sources: Partial<Record<import("./visits").VisitSource, number>>;
+  /** Phones vs computers (counted from Dec 30, 2026). */
+  devices?: { phone?: number; computer?: number };
 }

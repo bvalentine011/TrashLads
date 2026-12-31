@@ -12,7 +12,7 @@ export interface Store {
   /** Owner switch in Firestore settings/features. */
   repeatPickupsEnabled(): Promise<boolean>;
   /** Adds one anonymous visit to a day's counters (visitStats/{date}). */
-  countVisit(date: string, source: string, returning: boolean): Promise<void>;
+  countVisit(date: string, source: string, returning: boolean, device?: "phone" | "computer"): Promise<void>;
   /** Takes one visit back off a day (never below zero). */
   uncountVisit(date: string, source: string, returning: boolean): Promise<void>;
   /** The latest n days of visit counters, newest first. */

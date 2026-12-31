@@ -117,7 +117,7 @@ export const repeatSkip = callable((ctx, caller, data) => setRepeatSkip(ctx, cal
 /** Anonymous visit counter. No sign-in needed; App Check keeps out bots and scripts. */
 export const countVisit = onCall({ region, secrets, enforceAppCheck, invoker }, async (req) => {
   try {
-    return await countVisitFn(context().ctx, req.data ?? {});
+    return await countVisitFn(context().ctx, req.data ?? {}, String(req.rawRequest?.get("user-agent") ?? ""));
   } catch (err) {
     logger.error("countVisit failed", { error: (err as Error).message });
     throw new HttpsError("internal", "Something went wrong.");
@@ -140,7 +140,7 @@ export const visitBeacon = onRequest({ region, secrets, invoker, memory: "256MiB
   try {
     const raw = typeof req.body === "string" ? req.body : req.rawBody?.toString("utf8") ?? "";
     const body = raw.length <= 200 ? (JSON.parse(raw || "{}") as unknown) : {};
-    await countVisitFn(context().ctx, body);
+    await countVisitFn(context().ctx, body, String(req.get("user-agent") ?? ""));
   } catch (err) {
     logger.warn("visit not counted", { error: (err as Error).message });
   }
@@ -347,6 +347,7 @@ async function pushTo(tokens: string[], msg: { title: string; body: string; link
     failed += res.failureCount;
     res.responses.forEach((r, j) => {
       const code = r.error?.code ?? "";
+      if (r.error) logger.warn("push failed", { code, error: r.error.message.slice(0, 300) });
       if (code.includes("registration-token-not-registered") || code.includes("invalid-registration-token") || code.includes("invalid-argument")) dead.push(chunk[j]);
     });
   }

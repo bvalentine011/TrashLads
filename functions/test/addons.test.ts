@@ -159,11 +159,17 @@ describe("visit counter", () => {
   it("counts anonymous visits per Eastern day by source, and only the owner reads them", async () => {
     const { countVisit, ownerVisits } = await import("../src/services/visits");
     const t = setup(new Date("2026-12-17T03:30:00Z")); // 10:30 PM Dec 16 Eastern
-    await countVisit(t.ctx, { source: "flyer" });
-    await countVisit(t.ctx, { source: "direct", returning: true });
-    await countVisit(t.ctx, { source: "<script>" });
+    const phone = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36";
+    const pc = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36";
+    await countVisit(t.ctx, { source: "flyer" }, phone);
+    await countVisit(t.ctx, { source: "direct", returning: true }, pc);
+    await countVisit(t.ctx, { source: "<script>" }, phone);
+    // Robots aren't people: not counted.
+    expect((await countVisit(t.ctx, { source: "direct" }, "Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)")).counted).toBe(false);
+    expect((await countVisit(t.ctx, { source: "direct" }, "PayMeMerchantBot/1.0 (+https://bot.payme.io)")).counted).toBe(false);
+    expect((await countVisit(t.ctx, { source: "direct" }, "")).counted).toBe(false);
     const days = (await ownerVisits(t.ctx, t.owner, {})).days;
-    expect(days).toEqual([{ date: "2026-12-16", visitors: 3, returning: 1, sources: { flyer: 1, direct: 1, other: 1 } }]);
+    expect(days).toEqual([{ date: "2026-12-16", visitors: 3, returning: 1, sources: { flyer: 1, direct: 1, other: 1 }, devices: { phone: 2, computer: 1 } }]);
     await expect(ownerVisits(t.ctx, t.resident, {})).rejects.toMatchObject({ code: "permission-denied" });
     // The owner's own device, counted before they signed in, comes back off.
     const { ownerUndoVisit } = await import("../src/services/visits");

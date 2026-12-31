@@ -9,6 +9,17 @@ import type { Caller, Ctx } from "./context";
 export const VISIT_SOURCES = ["direct", "flyer", "google", "facebook", "instagram", "nextdoor", "other"] as const;
 export type VisitSource = (typeof VISIT_SOURCES)[number];
 
+/** Search engines, site scanners and automated browsers: not people, so not counted. */
+const BOT_RE = /bot|crawl|spider|slurp|preview|monitor|headless|lighthouse|pagespeed|python|curl|wget|httpclient|okhttp|go-http|java\/|axios|node-fetch|scrapy|dataprovider|ahrefs|semrush|exa\.ai|payme|facebookexternalhit|embedly|whatsapp|telegram/i;
+
+export function isBot(userAgent: string | undefined): boolean {
+  return !userAgent || userAgent.length < 20 || BOT_RE.test(userAgent);
+}
+
+export function deviceOf(userAgent: string): "phone" | "computer" {
+  return /Mobi|Android|iPhone|iPad|iPod/i.test(userAgent) ? "phone" : "computer";
+}
+
 export interface VisitDay {
   /** YYYY-MM-DD (Eastern) */
   date: string;
@@ -16,14 +27,17 @@ export interface VisitDay {
   /** Browsers that had visited before. */
   returning: number;
   sources: Partial<Record<VisitSource, number>>;
+  /** Phones vs computers (from Dec 30, 2026). Flyer scans come from phones. */
+  devices?: { phone?: number; computer?: number };
 }
 
 /** One browser's first open of the site on a day (the browser itself keeps it to once a day). */
-export async function countVisit(ctx: Ctx, raw: unknown): Promise<{ ok: true }> {
+export async function countVisit(ctx: Ctx, raw: unknown, userAgent?: string): Promise<{ ok: true; counted: boolean }> {
+  if (isBot(userAgent)) return { ok: true, counted: false };
   const r = (raw ?? {}) as Record<string, unknown>;
   const source: VisitSource = (VISIT_SOURCES as readonly string[]).includes(r.source as string) ? (r.source as VisitSource) : "other";
-  await ctx.store.countVisit(easternNow(ctx.now()).date, source, r.returning === true);
-  return { ok: true };
+  await ctx.store.countVisit(easternNow(ctx.now()).date, source, r.returning === true, deviceOf(userAgent!));
+  return { ok: true, counted: true };
 }
 
 /** The owner's device was counted before they signed in today: take that one visit back off. */

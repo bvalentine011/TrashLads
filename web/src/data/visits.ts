@@ -59,6 +59,8 @@ export function useVisitCounter() {
       }
     }
     if (!ready || !ls || user?.isOwner || ls.getItem(OWNER_KEY)) return;
+    // Automated browsers (scanners, test robots) announce themselves this way: not a person.
+    if ((navigator as { webdriver?: boolean }).webdriver) return;
     const today = easternNow().date;
     if (ls.getItem(DAY_KEY) === today) return;
     ls.setItem(DAY_KEY, today);

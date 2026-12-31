@@ -184,7 +184,7 @@ function VisitsCard() {
   return (
     <section className="card pad" aria-labelledby="visits-h">
       <h2 id="visits-h" className="sec-title">Website visits</h2>
-      <p className="muted small" style={{ margin: ".3rem 0 1rem" }}>How many phones and computers opened trashlads.com each day. Each is counted once a day; your own devices aren't counted.</p>
+      <p className="muted small" style={{ margin: ".3rem 0 1rem" }}>How many people opened trashlads.com each day. Each phone or computer counts once a day. Your own devices, search engines and other robots aren't counted (robots are filtered from Dec 30 on).</p>
       {error && <p className="alert" role="alert">{error}</p>}
       {!days && !error && <p className="muted">Loading…</p>}
       {days && (
@@ -192,6 +192,7 @@ function VisitsCard() {
           <dl className="report-stats" style={{ marginBottom: "1rem" }}>
             <div><dt>Today</dt><dd>{last14[0].visitors}</dd></div>
             <div><dt>Last 7 days</dt><dd>{weekTotal}</dd></div>
+            <div><dt>On phones (7 days)</dt><dd>{week.reduce((n, d) => n + (d.devices?.phone ?? 0), 0)}</dd></div>
             <div><dt>Came back again (7 days)</dt><dd>{week.reduce((n, d) => n + d.returning, 0)}</dd></div>
           </dl>
           {weekSources.size > 0 && (
