@@ -1,0 +1,41 @@
+# Sends a test notification to the owner's registered phones and prints what Firebase answered.
+# Actions → Test push → Run workflow.
+name: Test push
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sign in to Google Cloud (keyless, via GitHub's identity)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/28653610924/locations/global/workloadIdentityPools/github/providers/trashlads-repo
+          service_account: github-deployer@trash-lads-4391d.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Send to the owner's phones
+        run: |
+          AUTH="Authorization: Bearer $(gcloud auth print-access-token)"
+          echo "FCM API enabled?"; gcloud services list --enabled --project trash-lads-4391d --filter="name:fcm.googleapis.com OR name:fcmregistrations.googleapis.com" --format='value(name)'
+          echo "Functions' runtime account roles:"
+          gcloud projects get-iam-policy trash-lads-4391d --flatten="bindings[].members" --filter="bindings.members:compute@developer.gserviceaccount.com" --format='value(bindings.role)' | sort | head -20
+          TOKENS=$(curl -s -X POST -H "$AUTH" -H "Content-Type: application/json" \
+            "https://firestore.googleapis.com/v1/projects/trash-lads-4391d/databases/(default)/documents:runQuery" \
+            -d '{"structuredQuery":{"from":[{"collectionId":"pushTokens"}],"where":{"fieldFilter":{"field":{"fieldPath":"owner"},"op":"EQUAL","value":{"booleanValue":true}}}}}' \
+            | jq -r '.[] | select(.document) | .document.fields.token.stringValue')
+          n=0
+          for t in $TOKENS; do
+            n=$((n+1))
+            echo "Device $n:"
+            curl -s -X POST -H "$AUTH" -H "Content-Type: application/json" -H "x-goog-user-project: trash-lads-4391d" \
+              "https://fcm.googleapis.com/v1/projects/trash-lads-4391d/messages:send" \
+              -d "{\"message\":{\"token\":\"$t\",\"data\":{\"title\":\"Trash Lads test\",\"body\":\"If you see this, booking alerts work on this phone.\",\"link\":\"https://trashlads.com/owner\"},\"webpush\":{\"headers\":{\"Urgency\":\"high\",\"TTL\":\"600\"}}}}" \
+              | jq -c '{ok: (.name != null), error: .error.status, message: .error.message, details: [.error.details[]?.errorCode]}'
+          done
+          echo "Owner devices found: $n"
